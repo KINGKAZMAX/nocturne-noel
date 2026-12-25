@@ -1,29 +1,22 @@
 {
-  "name": "nocturne-noel",
-  "version": "1.0.0",
+  "name": "aurora-noel-showcase",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^0.556.0",
     "qrcode": "^1.5.4",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "three": "^0.176.0"
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "three": "0.181.2"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.1.7",
-    "@types/qrcode": "^1.5.5",
-    "@types/react": "^19.1.4",
-    "@types/react-dom": "^19.1.2",
-    "@types/three": "^0.176.0",
-    "@vitejs/plugin-react": "^4.4.1",
-    "tailwindcss": "^4.1.7",
-    "typescript": "^5.8.3",
-    "vite": "^6.3.5"
+    "@vitejs/plugin-react": "^5.1.1",
+    "vite": "^6.4.1"
   }
 }
