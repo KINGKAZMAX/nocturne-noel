@@ -1,0 +1,1584 @@
+/* ==========================================================================
+   SnowArena HUD — Cozy Winter Party Game Aesthetic
+   Palette: Frost White · Twilight Glass · Warm Gold · Pine Green · Berry Red
+   ========================================================================== */
+
+.snow-arena-root {
+  --sn-bg-glass: rgba(14, 29, 49, 0.58);
+  --sn-bg-glass-strong: rgba(13, 27, 46, 0.78);
+  --sn-bg-glass-soft: rgba(255, 252, 245, 0.12);
+  --sn-border: rgba(255, 249, 236, 0.28);
+  --sn-border-soft: rgba(255, 249, 236, 0.16);
+  --sn-highlight: inset 0 1px 0 rgba(255, 253, 247, 0.3);
+
+  --sn-snow: #fffdf8;
+  --sn-ice: #d6ecff;
+  --sn-gold: #f7cf73;
+  --sn-gold-deep: #df9132;
+  --sn-pine: #2ba57e;
+  --sn-pine-deep: #1b785c;
+  --sn-berry: #df4957;
+  --sn-berry-deep: #b42d3e;
+  --sn-coral: #f2834b;
+  --sn-mint: #52f0ba;
+  --sn-text-dim: rgba(235, 244, 255, 0.76);
+
+  --sn-shadow: 0 10px 28px rgba(7, 16, 32, 0.32);
+  --sn-shadow-lg: 0 22px 54px rgba(5, 13, 28, 0.48);
+  --sn-radius-pill: 999px;
+  --sn-radius-card: 20px;
+
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  background: linear-gradient(180deg, #1b345c 0%, #284b7a 100%);
+  color: var(--sn-snow);
+  font-family:
+    'Nunito', 'DM Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
+    -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.snow-arena-root button,
+.snow-arena-root input {
+  font-family: inherit;
+}
+
+.snow-arena-root button:focus-visible,
+.snow-arena-root input:focus-visible {
+  outline: 2.5px solid var(--sn-gold);
+  outline-offset: 2px;
+}
+
+.snow-arena-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  display: block;
+}
+
+/* ---------- Core Frosted Glass Surface ---------- */
+.snow-pill {
+  background: var(--sn-bg-glass);
+  backdrop-filter: blur(16px) saturate(1.25);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25);
+  border: 1px solid var(--sn-border);
+  box-shadow: var(--sn-shadow), var(--sn-highlight);
+  color: var(--sn-snow);
+}
+
+.snow-num {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ---------- Top HUD Bar ---------- */
+.snow-hud-top {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 24;
+  flex-wrap: nowrap;
+}
+
+.snow-hud-top > * {
+  pointer-events: auto;
+}
+
+/* Mode Switcher: 雪地大雪仗 <-> 极光圣诞树 */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--sn-radius-pill);
+  flex: 0 0 auto;
+}
+
+.mode-switch button {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: rgba(244, 249, 255, 0.82);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 7px 14px;
+  border-radius: var(--sn-radius-pill);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
+  white-space: nowrap;
+}
+
+.mode-switch button:hover:not(.active) {
+  color: var(--sn-snow);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.mode-switch button:active {
+  transform: scale(0.95);
+}
+
+.mode-switch button.active {
+  background: linear-gradient(135deg, var(--sn-berry) 0%, var(--sn-coral) 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(145, 28, 43, 0.65), 0 6px 18px rgba(223, 73, 87, 0.42), inset 0 1px 0 rgba(255, 238, 224, 0.45);
+  text-shadow: 0 1px 2px rgba(96, 14, 24, 0.35);
+}
+
+.mode-switch button.tree-tab.active {
+  background: linear-gradient(135deg, var(--sn-pine) 0%, #3ec298 100%);
+  box-shadow: 0 3px 0 rgba(18, 92, 70, 0.7), 0 6px 18px rgba(43, 165, 126, 0.42), inset 0 1px 0 rgba(222, 255, 242, 0.45);
+}
+
+/* Status / Metrics Pill */
+.snow-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.snow-stat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sn-snow);
+}
+
+.snow-stat-item.is-score {
+  color: var(--sn-gold);
+}
+
+.snow-stat-item.is-score-pop {
+  animation: snowScorePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.snow-stat-sep {
+  width: 1px;
+  height: 13px;
+  background: rgba(255, 250, 240, 0.22);
+  flex: 0 0 auto;
+}
+
+.snow-stats-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sn-mint);
+  box-shadow: 0 0 0 3px rgba(82, 240, 186, 0.2), 0 0 10px var(--sn-mint);
+  flex: 0 0 auto;
+  animation: snowDotPulse 2.4s ease-in-out infinite;
+}
+
+.snow-stats-dot.is-local {
+  background: #7cd8ff;
+  box-shadow: 0 0 0 3px rgba(124, 216, 255, 0.2), 0 0 9px rgba(124, 216, 255, 0.7);
+}
+
+.snow-stats-dot.is-solo {
+  background: var(--sn-gold);
+  box-shadow: 0 0 0 3px rgba(247, 207, 115, 0.22), 0 0 9px rgba(247, 207, 115, 0.6);
+  animation: none;
+}
+
+.snow-stat-label {
+  color: var(--sn-text-dim);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+/* Top-Right Action Buttons */
+.snow-actions-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+}
+
+.snow-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.snow-icon-btn.is-square {
+  width: 38px;
+  padding: 0;
+}
+
+.snow-icon-btn:hover {
+  background: var(--sn-bg-glass-strong);
+  border-color: rgba(255, 250, 238, 0.42);
+  transform: translateY(-1.5px);
+}
+
+.snow-icon-btn:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+.snow-icon-btn.is-on {
+  background: linear-gradient(135deg, rgba(43, 165, 126, 0.78), rgba(27, 120, 92, 0.82));
+  border-color: rgba(169, 255, 224, 0.55);
+  color: #fff;
+}
+
+.snow-icon-btn.is-muted {
+  color: rgba(235, 244, 255, 0.62);
+}
+
+.snow-icon-btn.accent {
+  background: linear-gradient(135deg, #ffe08a 0%, var(--sn-gold) 48%, var(--sn-gold-deep) 100%);
+  color: #2b1a06;
+  border-color: rgba(255, 246, 214, 0.72);
+  box-shadow: 0 3px 0 rgba(164, 98, 22, 0.58), 0 8px 20px rgba(232, 156, 60, 0.34), inset 0 1px 0 rgba(255, 255, 240, 0.68);
+}
+
+.snow-icon-btn.accent:hover {
+  background: linear-gradient(135deg, #ffe9a8 0%, #f8d781 50%, #eb9f3e 100%);
+  box-shadow: 0 4px 0 rgba(164, 98, 22, 0.58), 0 10px 24px rgba(232, 156, 60, 0.45);
+}
+
+.snow-icon-btn.accent:active {
+  box-shadow: 0 1px 0 rgba(164, 98, 22, 0.58);
+}
+
+.snow-profile-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  flex: 0 0 auto;
+}
+
+.snow-profile-name {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Mini Leaderboard Card (Top-Right under Top Bar) ---------- */
+.snow-lb-wrap {
+  position: fixed;
+  top: calc(max(14px, env(safe-area-inset-top)) + 52px);
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.snow-lb-wrap > * {
+  pointer-events: auto;
+}
+
+.snow-lb-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--sn-gold);
+  transition: transform 0.16s ease, background 0.18s ease;
+}
+
+.snow-lb-toggle:hover {
+  background: var(--sn-bg-glass-strong);
+  transform: translateY(-1px);
+}
+
+.snow-lb-card {
+  width: 214px;
+  border-radius: 18px;
+  padding: 10px 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: snowCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: top right;
+}
+
+.snow-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 3px 4px;
+  border-bottom: 1px solid var(--sn-border-soft);
+}
+
+.snow-lb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sn-gold);
+  letter-spacing: 0.02em;
+}
+
+.snow-lb-collapse {
+  border: 0;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--sn-text-dim);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.snow-lb-collapse:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: var(--sn-snow);
+}
+
+.snow-lb-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.snow-lb-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 7px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  font-size: 12px;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.snow-lb-row.is-self {
+  background: linear-gradient(90deg, rgba(247, 207, 115, 0.24), rgba(242, 131, 75, 0.16));
+  border-color: rgba(247, 207, 115, 0.52);
+}
+
+.snow-lb-rank {
+  width: 20px;
+  height: 20px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(240, 247, 255, 0.86);
+}
+
+.snow-lb-rank.r-1 {
+  background: linear-gradient(135deg, #ffe89e, #e49c30);
+  color: #362005;
+  box-shadow: 0 2px 8px rgba(247, 207, 115, 0.45);
+}
+
+.snow-lb-rank.r-2 {
+  background: linear-gradient(135deg, #f5f8fc, #9cb4cc);
+  color: #16263a;
+}
+
+.snow-lb-rank.r-3 {
+  background: linear-gradient(135deg, #f2b78a, #b86636);
+  color: #2f1404;
+}
+
+.snow-lb-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.snow-lb-name {
+  font-weight: 700;
+  color: var(--sn-snow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.snow-lb-row.is-self .snow-lb-name {
+  color: #fff2c9;
+}
+
+.snow-lb-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 4.5px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+  line-height: 1.3;
+}
+
+.snow-lb-badge.is-real {
+  background: rgba(82, 240, 186, 0.22);
+  color: #9dffdd;
+  border: 1px solid rgba(82, 240, 186, 0.35);
+}
+
+.snow-lb-badge.is-self-tag {
+  background: rgba(247, 207, 115, 0.28);
+  color: #ffeab0;
+}
+
+.snow-lb-score {
+  font-weight: 800;
+  font-size: 12.5px;
+  color: var(--sn-gold);
+}
+
+.snow-lb-empty {
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--sn-text-dim);
+  padding: 8px 4px;
+}
+
+/* ---------- Center Floating Banner Stack (Never Collides!) ---------- */
+.snow-banner-stack {
+  position: fixed;
+  top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  z-index: 30;
+  pointer-events: none;
+  max-width: calc(100vw - 32px);
+}
+
+/* Combo Banner */
+.snow-combo-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 16px;
+  border-radius: var(--sn-radius-pill);
+  background: linear-gradient(135deg, #de4352 0%, #f18345 55%, #f6c453 100%);
+  border: 1.5px solid rgba(255, 247, 214, 0.85);
+  box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 10px 28px rgba(241, 131, 69, 0.5), inset 0 1px 0 rgba(255, 255, 240, 0.65);
+  color: #fffdf7;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1.5px 3px rgba(84, 16, 18, 0.45);
+  white-space: nowrap;
+  animation: snowComboPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.snow-combo-banner.is-super {
+  background: linear-gradient(135deg, #b92d4e 0%, #df4957 30%, #f5b947 75%, #ffe99e 100%);
+  animation: snowComboPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), snowComboGlow 0.9s ease-in-out infinite alternate;
+}
+
+.snow-combo-mult {
+  font-size: 16px;
+  color: #fff6ba;
+}
+
+/* Build Step Banner */
+.snow-build-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 15px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #e9fff5;
+  background: rgba(18, 66, 56, 0.8);
+  border-color: rgba(114, 242, 198, 0.5);
+  white-space: nowrap;
+  animation: snowBannerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.snow-build-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.snow-build-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.snow-build-pip.done {
+  background: #67f0be;
+  box-shadow: 0 0 8px rgba(103, 240, 190, 0.75);
+}
+
+.snow-build-pip.current {
+  background: var(--sn-gold);
+  transform: scale(1.25);
+  box-shadow: 0 0 8px rgba(247, 207, 115, 0.85);
+}
+
+/* Toast Notification */
+.snow-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff6d9;
+  background: rgba(16, 30, 52, 0.8);
+  border-color: rgba(247, 207, 115, 0.48);
+  white-space: nowrap;
+  animation: snowBannerIn 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Standalone fallback position if rendered directly outside stack (back-compat) */
+.snow-arena-root > .snow-build-tip {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  pointer-events: none;
+}
+
+.snow-arena-root > .snow-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: none;
+}
+
+/* ---------- Floating Charge Bar ---------- */
+.snow-charge-wrap {
+  position: fixed;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 78px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 26;
+  pointer-events: none;
+  animation: snowFadeUp 0.14s ease;
+}
+
+.snow-charge-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--sn-snow);
+  text-shadow: 0 1px 6px rgba(7, 16, 32, 0.85);
+}
+
+.snow-charge-label.is-max {
+  color: #ffe28c;
+}
+
+.snow-charge-bar {
+  position: relative;
+  width: 184px;
+  height: 11px;
+  padding: 1.5px;
+  border-radius: var(--sn-radius-pill);
+  background: rgba(10, 20, 38, 0.72);
+  border: 1.5px solid rgba(255, 250, 238, 0.48);
+  box-shadow: 0 6px 18px rgba(7, 16, 32, 0.42);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snow-arena-root > .snow-charge-bar {
+  position: fixed;
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+}
+
+.snow-charge-bar.is-hot {
+  border-color: rgba(255, 224, 138, 0.9);
+  box-shadow: 0 0 18px rgba(242, 131, 75, 0.65), 0 6px 18px rgba(7, 16, 32, 0.42);
+}
+
+.snow-charge-fill {
+  height: 100%;
+  border-radius: var(--sn-radius-pill);
+  background: linear-gradient(90deg, #9be6ff 0%, #f7d66b 58%, #f05d5e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  transition: width 0.045s linear;
+}
+
+/* ---------- Bottom HUD Bar ---------- */
+.snow-hud-bottom {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 24;
+}
+
+.snow-hud-bottom > * {
+  pointer-events: auto;
+}
+
+/* Desktop Keyboard Hints */
+.snow-key-hints {
+  padding: 8px 14px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(246, 250, 255, 0.92);
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  flex-wrap: nowrap;
+}
+
+.snow-key-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.snow-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  min-width: 22px;
+  border-radius: 6px;
+  background: rgba(255, 252, 245, 0.16);
+  border: 1px solid rgba(255, 252, 245, 0.3);
+  border-bottom-width: 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff6dc;
+  line-height: 1.25;
+}
+
+/* Bottom-Right Cluster: Emotes + Actions */
+.snow-bottom-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.snow-emotes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px;
+  border-radius: var(--sn-radius-pill);
+}
+
+.snow-emotes button {
+  position: relative;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  height: 35px;
+  padding: 0 10px;
+  min-width: 35px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
+}
+
+.snow-emote-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 252, 245, 0.9);
+  white-space: nowrap;
+}
+
+.snow-emotes button:hover {
+  transform: translateY(-2px) scale(1.06);
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 244, 214, 0.45);
+}
+
+.snow-emotes button:active {
+  transform: scale(0.92);
+}
+
+/* Game Action Buttons */
+.snow-game-btns {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.snow-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 3px 0 rgba(7, 16, 32, 0.42), var(--sn-shadow), var(--sn-highlight);
+}
+
+.snow-cta-btn:hover {
+  transform: translateY(-2px);
+}
+
+.snow-cta-btn:active {
+  transform: translateY(1.5px) scale(0.96);
+  box-shadow: 0 1px 0 rgba(7, 16, 32, 0.42), 0 4px 12px rgba(7, 16, 32, 0.28);
+}
+
+.snow-cta-btn.jump-btn {
+  width: 44px;
+  padding: 0;
+  background: rgba(23, 47, 79, 0.72);
+  border-color: rgba(214, 236, 255, 0.4);
+  color: #e8f5ff;
+}
+
+.snow-cta-btn.cancel-btn {
+  background: rgba(68, 25, 36, 0.8);
+  border-color: rgba(255, 160, 170, 0.45);
+  color: #ffd6dc;
+  height: 42px;
+  padding: 0 13px;
+  font-size: 12.5px;
+}
+
+.snow-cta-btn.cancel-btn:hover {
+  background: rgba(110, 34, 50, 0.9);
+}
+
+.snow-cta-btn.build-btn {
+  background: rgba(21, 52, 61, 0.74);
+  border-color: rgba(164, 235, 214, 0.36);
+}
+
+.snow-cta-btn.build-active {
+  background: linear-gradient(135deg, #35c294 0%, var(--sn-pine) 55%, var(--sn-pine-deep) 100%);
+  border-color: rgba(196, 255, 234, 0.78);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 26px rgba(43, 165, 126, 0.5), inset 0 1px 0 rgba(230, 255, 245, 0.55);
+  animation: snowBuildPulse 1.8s ease-in-out infinite;
+}
+
+.snow-build-step-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.snow-cta-btn.throw-btn {
+  background: linear-gradient(135deg, #ff7078 0%, var(--sn-berry) 48%, var(--sn-coral) 100%);
+  border-color: rgba(255, 236, 212, 0.72);
+  color: #fff;
+  padding: 0 19px;
+  box-shadow: 0 3px 0 rgba(138, 25, 40, 0.72), 0 10px 26px rgba(223, 73, 87, 0.48), inset 0 1px 0 rgba(255, 240, 224, 0.58);
+  text-shadow: 0 1px 2px rgba(92, 14, 24, 0.36);
+}
+
+.snow-cta-btn.throw-btn:hover {
+  background: linear-gradient(135deg, #ff8188 0%, #e75361 48%, #f59058 100%);
+}
+
+.snow-cta-btn.accent-cta {
+  width: 100%;
+  background: linear-gradient(135deg, #ffe08a 0%, var(--sn-gold) 50%, var(--sn-gold-deep) 100%);
+  border-color: rgba(255, 246, 216, 0.72);
+  color: #2c1b06;
+  box-shadow: 0 3px 0 rgba(164, 98, 22, 0.6), 0 8px 22px rgba(232, 156, 60, 0.35), inset 0 1px 0 rgba(255, 255, 244, 0.65);
+}
+
+/* ---------- Virtual Thumbstick (Mobile <= 780px) ---------- */
+.snow-joystick {
+  position: relative;
+  width: 98px;
+  height: 98px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14), rgba(14, 29, 49, 0.52) 72%);
+  border: 2px solid rgba(255, 250, 238, 0.34);
+  box-shadow: 0 10px 26px rgba(6, 15, 30, 0.36), inset 0 2px 10px rgba(7, 16, 32, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: none;
+  touch-action: none;
+  flex: 0 0 auto;
+}
+
+.snow-joy-ring {
+  position: absolute;
+  inset: 12px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 252, 245, 0.22);
+  pointer-events: none;
+}
+
+.snow-joy-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 250, 238, 0.42);
+  pointer-events: none;
+}
+
+.snow-joy-dot.n { top: 6px; left: 50%; transform: translateX(-50%); }
+.snow-joy-dot.s { bottom: 6px; left: 50%; transform: translateX(-50%); }
+.snow-joy-dot.w { left: 6px; top: 50%; transform: translateY(-50%); }
+.snow-joy-dot.e { right: 6px; top: 50%; transform: translateY(-50%); }
+
+.snow-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eef6ff 62%, #c9def5 100%);
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 5px 14px rgba(8, 18, 36, 0.38), inset 0 -2px 4px rgba(96, 130, 174, 0.28);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* ---------- Modals (Wardrobe & Room Invite QR) ---------- */
+.snow-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 15, 29, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 60;
+  padding: 16px;
+  animation: snowFadeIn 0.18s ease;
+}
+
+.snow-modal {
+  width: 100%;
+  max-width: 392px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  border-radius: 26px;
+  padding: 20px 20px 18px;
+  background: linear-gradient(160deg, rgba(22, 43, 72, 0.92) 0%, rgba(12, 26, 46, 0.95) 100%);
+  border: 1.5px solid rgba(255, 249, 236, 0.28);
+  box-shadow: var(--sn-shadow-lg), inset 0 1px 0 rgba(255, 253, 247, 0.26);
+  color: var(--sn-snow);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: snowModalPop 0.26s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+.snow-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.snow-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.snow-modal-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fff6de;
+  letter-spacing: 0.01em;
+}
+
+.snow-close {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--sn-snow);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.snow-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: rotate(90deg);
+}
+
+.snow-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.snow-field-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sn-text-dim);
+}
+
+.snow-input {
+  width: 100%;
+  border-radius: 13px;
+  border: 1.5px solid rgba(255, 250, 238, 0.24);
+  background: rgba(7, 17, 32, 0.62);
+  color: var(--sn-snow);
+  padding: 10px 13px;
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.snow-input::placeholder {
+  color: rgba(220, 234, 250, 0.45);
+}
+
+.snow-input:focus {
+  border-color: var(--sn-gold);
+  box-shadow: 0 0 0 3px rgba(247, 207, 115, 0.2);
+}
+
+.snow-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.snow-input-row .snow-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.snow-input-hint {
+  font-size: 11px;
+  color: #ffb8b8;
+  margin-top: -2px;
+}
+
+/* 8 Kenney Character Picker Grid */
+.snow-char-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.snow-char-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 9px 4px 8px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 250, 238, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(244, 249, 255, 0.88);
+  cursor: pointer;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
+}
+
+.snow-char-card:hover {
+  transform: translateY(-2px);
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.snow-char-card.active {
+  background: linear-gradient(180deg, rgba(247, 207, 115, 0.24), rgba(242, 131, 75, 0.14));
+  border-color: var(--sn-gold);
+  box-shadow: 0 0 0 2px rgba(247, 207, 115, 0.24), 0 6px 14px rgba(0, 0, 0, 0.22);
+  color: #fff6dc;
+}
+
+.snow-char-avatar {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.26);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.snow-char-check {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--sn-gold);
+  color: #2b1a06;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid #162943;
+}
+
+.snow-char-label {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Back-compat Swatches */
+.snow-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.snow-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.snow-swatch.active {
+  transform: scale(1.16);
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--sn-gold);
+}
+
+/* Room Invite Info & QR Box */
+.snow-room-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: flex-start;
+  padding: 5px 11px;
+  border-radius: var(--sn-radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--sn-border-soft);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #dcf2ff;
+}
+
+.snow-invite-desc {
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: rgba(235, 244, 255, 0.86);
+  margin: 0;
+}
+
+.snow-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 14px;
+  border-radius: 18px;
+  background: rgba(255, 253, 247, 0.08);
+  border: 1px solid var(--sn-border-soft);
+}
+
+.snow-qr-frame {
+  width: 176px;
+  height: 176px;
+  padding: 8px;
+  border-radius: 16px;
+  background: #fffcf5;
+  box-shadow: 0 8px 24px rgba(5, 13, 28, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.snow-qr-box img {
+  width: 160px;
+  height: 160px;
+  display: block;
+  border-radius: 8px;
+}
+
+.snow-qr-room {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sn-gold);
+}
+
+.snow-qr-hint {
+  font-size: 11.5px;
+  color: var(--sn-text-dim);
+  text-align: center;
+}
+
+/* ---------- Asset Loading Overlay ---------- */
+.snow-loading-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 38%, rgba(33, 66, 112, 0.92), rgba(11, 24, 44, 0.96));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 1;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.snow-loading-overlay.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.snow-loading-card {
+  width: min(320px, 100%);
+  border-radius: 26px;
+  padding: 26px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  background: linear-gradient(160deg, rgba(25, 50, 84, 0.82), rgba(14, 29, 49, 0.88));
+  border: 1.5px solid rgba(255, 250, 238, 0.28);
+  box-shadow: var(--sn-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.snow-loading-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(223, 73, 87, 0.88), rgba(242, 131, 75, 0.88));
+  border: 2px solid rgba(255, 246, 218, 0.72);
+  box-shadow: 0 8px 24px rgba(223, 73, 87, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffdf8;
+  animation: snowSpinSlow 5.5s linear infinite;
+}
+
+.snow-loading-title {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #fff6dc;
+}
+
+.snow-loading-sub {
+  margin: -6px 0 0;
+  font-size: 12px;
+  color: var(--sn-text-dim);
+}
+
+.snow-loading-track {
+  width: 100%;
+  height: 12px;
+  padding: 2px;
+  border-radius: var(--sn-radius-pill);
+  background: rgba(7, 16, 30, 0.65);
+  border: 1px solid rgba(255, 250, 238, 0.26);
+  overflow: hidden;
+}
+
+.snow-loading-fill {
+  height: 100%;
+  border-radius: var(--sn-radius-pill);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--sn-pine) 0px,
+    var(--sn-pine) 10px,
+    #4bd4a6 10px,
+    #4bd4a6 20px
+  );
+  background-size: 28px 28px;
+  animation: snowStripeMove 0.9s linear infinite;
+  transition: width 0.22s ease-out;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.snow-loading-pct {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--sn-gold);
+}
+
+/* ---------- Animations ---------- */
+@keyframes snowDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.78; }
+}
+
+@keyframes snowScorePop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.26); color: #fff0a8; }
+  100% { transform: scale(1); }
+}
+
+@keyframes snowComboPop {
+  0% { opacity: 0; transform: scale(0.65) translateY(-8px); }
+  65% { opacity: 1; transform: scale(1.08) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes snowComboGlow {
+  from { box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 8px 24px rgba(245, 185, 71, 0.45); }
+  to { box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 10px 34px rgba(255, 230, 130, 0.8); }
+}
+
+@keyframes snowBuildPulse {
+  0%, 100% { box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 24px rgba(43, 165, 126, 0.48), inset 0 1px 0 rgba(230, 255, 245, 0.55); }
+  50% { box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 34px rgba(103, 240, 190, 0.78), inset 0 1px 0 rgba(230, 255, 245, 0.7); }
+}
+
+@keyframes snowBannerIn {
+  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes snowCardIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes snowFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes snowFadeUp {
+  from { opacity: 0; transform: translate(-50%, 6px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@keyframes snowModalPop {
+  from { opacity: 0; transform: scale(0.9) translateY(14px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes snowSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes snowStripeMove {
+  from { background-position: 0 0; }
+  to { background-position: 28px 0; }
+}
+
+/* ---------- Intermediate Tablets / Narrow Desktops (781px - 980px) ---------- */
+@media (max-width: 980px) {
+  .snow-stat-label,
+  .snow-profile-name {
+    display: none;
+  }
+}
+
+/* ---------- Mobile & Compact Tablets (<= 780px, tuned for 390×844) ---------- */
+@media (max-width: 780px) {
+  .snow-hud-top {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    flex-wrap: wrap;
+    gap: 7px 6px;
+    align-items: center;
+  }
+
+  .mode-switch {
+    order: 1;
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .mode-switch button {
+    font-size: 11px;
+    padding: 5.5px 9px;
+    gap: 4px;
+  }
+
+  .snow-actions-top {
+    order: 2;
+    gap: 5px;
+    margin-left: auto;
+  }
+
+  .snow-icon-btn {
+    height: 34px;
+    width: 34px;
+    padding: 0;
+  }
+
+  .snow-icon-btn .lbl-hide,
+  .snow-profile-name {
+    display: none;
+  }
+
+  .snow-icon-btn .snow-profile-dot {
+    width: 15px;
+    height: 15px;
+    border-width: 2px;
+  }
+
+  .snow-stats-pill {
+    order: 3;
+    font-size: 11px;
+    padding: 5.5px 10px;
+    gap: 7px;
+  }
+
+  .snow-stat-label {
+    display: none;
+  }
+
+  .snow-stat-sep {
+    height: 11px;
+  }
+
+  /* Position mobile leaderboard pill cleanly beside row-2 stats pill */
+  .snow-lb-wrap {
+    top: calc(max(10px, env(safe-area-inset-top)) + 41px);
+    right: max(10px, env(safe-area-inset-right));
+    z-index: 25;
+  }
+
+  .snow-lb-toggle {
+    height: 29px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .snow-lb-card {
+    width: min(216px, calc(100vw - 24px));
+    margin-top: 4px;
+  }
+
+  .snow-banner-stack {
+    top: calc(max(10px, env(safe-area-inset-top)) + 82px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .snow-build-tip {
+    font-size: 11.5px;
+    padding: 6px 12px;
+    gap: 7px;
+    max-width: calc(100vw - 24px);
+    white-space: normal;
+    text-align: center;
+  }
+
+  .snow-toast {
+    font-size: 12px;
+    padding: 6px 14px;
+  }
+
+  .snow-combo-banner {
+    font-size: 13px;
+    padding: 5px 14px;
+  }
+
+  /* Bottom bar switches from keyboard hints to virtual thumbstick */
+  .snow-key-hints {
+    display: none;
+  }
+
+  .snow-joystick {
+    display: block;
+  }
+
+  .snow-hud-bottom {
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    gap: 8px;
+  }
+
+  .snow-bottom-right {
+    gap: 7px;
+    max-width: calc(100vw - 130px);
+  }
+
+  .snow-emotes {
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .snow-emotes button {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 16px;
+  }
+
+  .snow-emote-text {
+    display: none;
+  }
+
+  .snow-game-btns {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .snow-cta-btn {
+    height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+    gap: 4px;
+  }
+
+  .snow-cta-btn.jump-btn {
+    width: 40px;
+    padding: 0;
+  }
+
+  .snow-cta-btn.cancel-btn {
+    height: 36px;
+    padding: 0 11px;
+    font-size: 11.5px;
+  }
+
+  .snow-cta-btn.throw-btn {
+    padding: 0 14px;
+  }
+
+  .snow-charge-wrap {
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px);
+  }
+
+  .snow-charge-bar {
+    width: 160px;
+    height: 10px;
+  }
+
+  .snow-char-grid {
+    gap: 6px;
+  }
+
+  .snow-char-card {
+    padding: 8px 3px 7px;
+  }
+
+  .snow-modal {
+    padding: 18px 16px 16px;
+    border-radius: 22px;
+  }
+}
+
+@media (max-width: 375px) {
+  .mode-switch button {
+    font-size: 10.5px;
+    padding: 5px 7px;
+  }
+
+  .snow-icon-btn {
+    height: 32px;
+    width: 32px;
+  }
+
+  .snow-joystick {
+    width: 88px;
+    height: 88px;
+  }
+
+  .snow-joystick-knob {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow-arena-root *,
+  .snow-arena-root *::before,
+  .snow-arena-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

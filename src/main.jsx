@@ -10,6 +10,7 @@ import { defaultTrack, useSound } from './sound'
 import { HandController } from './hand'
 import { Intro } from './intro'
 import { createShareLink, exportPosterPng, loadGift, loadGiftAudio, makeQrDataUrl, readHashGift } from './share'
+import { SnowArena } from './snow/SnowArena'
 import './styles.css'
 
 const lite=new URLSearchParams(location.search).has('lite')
@@ -254,7 +255,7 @@ function Help() {
   </div>
 }
 
-function App() {
+function App({ onSwitchToArena }) {
   const [intro,setIntro]=useState(true)
   const [revealing,setRevealing]=useState(false)
   const [name,setName]=useState(()=>localRead(storageKeys.name,''))
@@ -422,6 +423,14 @@ function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-icon"><Snowflake size={23} strokeWidth={1.35}/></div><span>Aurora <em>Noël</em></span></div>
         <div className="header-actions">
+          <button
+            type="button"
+            className="status"
+            onClick={onSwitchToArena}
+            style={{cursor:'pointer',background:'linear-gradient(135deg,rgba(214,69,80,.88),rgba(233,118,79,.88))',borderColor:'rgba(255,232,190,.55)',color:'#fff'}}
+          >
+            <Snowflake size={14}/><span>雪地大雪仗</span>
+          </button>
           <div className="status" data-active={status!=='idle'} aria-live="polite">
             <span className="status-dot"/><span>{mode==='tree'?'圣诞树':'星光漂浮'}</span><i/><span>{gestureLabel}</span>{lite&&<small>LITE</small>}
           </div>
@@ -483,4 +492,16 @@ function App() {
     {intro&&<Intro name={displayName} message={displayMessage} blocked={sound.blocked} onUnlock={sound.unlock} onReveal={()=>setRevealing(true)} onFinish={()=>setIntro(false)}/>} 
   </div>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+function Root() {
+  const [viewMode, setViewMode] = useState(() => {
+    const h = location.hash || ''
+    const q = location.search || ''
+    if (h.includes('gift=') || q.includes('gift=') || h.includes('tree')) return 'tree'
+    return 'arena'
+  })
+  if (viewMode === 'arena') {
+    return <SnowArena onSwitchToTree={() => setViewMode('tree')} />
+  }
+  return <App onSwitchToArena={() => setViewMode('arena')} />
+}
+createRoot(document.getElementById('root')).render(<Root/>)

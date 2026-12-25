@@ -1,0 +1,568 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js'
+import { makeLabelTexture } from './meshes'
+
+const BASE = import.meta.env.BASE_URL
+
+export const CHAR_FILES = [
+  'character-female-a.glb',
+  'character-female-b.glb',
+  'character-female-c.glb',
+  'character-female-d.glb',
+  'character-male-a.glb',
+  'character-male-b.glb',
+  'character-male-c.glb',
+  'character-male-d.glb',
+]
+
+export const HOLIDAY_FILES = [
+  'tree-decorated-snow.glb',
+  'tree-snow-a.glb',
+  'tree-snow-b.glb',
+  'tree-snow-c.glb',
+  'snowman-hat.glb',
+  'reindeer.glb',
+  'sled.glb',
+  'snow-bunker.glb',
+  'snow-pile.glb',
+  'present-a-cube.glb',
+  'present-a-rectangle.glb',
+  'present-b-cube.glb',
+  'present-b-round.glb',
+  'candy-cane-red.glb',
+  'candy-cane-green.glb',
+  'lantern.glb',
+  'bench.glb',
+  'cabin-fence.glb',
+  'gingerbread-man.glb',
+  'nutcracker.glb',
+  'train-locomotive.glb',
+  'train-tender.glb',
+  'train-wagon-logs.glb',
+  'cabin-wall.glb',
+  'cabin-wall-wreath.glb',
+  'cabin-doorway.glb',
+  'cabin-window-large.glb',
+  'cabin-roof-snow.glb',
+]
+
+const CHARACTER_ANIM_NAMES = [
+  'idle',
+  'walk',
+  'sprint',
+  'jump',
+  'interact-right',
+  'holding-both',
+  'emote-yes',
+  'die',
+]
+
+const DEFAULT_CHAR_HEIGHT = 1.75
+const DEFAULT_SNOWMAN_HEIGHT = 2.45
+const DEFAULT_TRAIN_LOCO_HEIGHT = 1.5
+const DEFAULT_TRAIN_GAP = 0.24
+
+/** Recommended world heights relative to a 1.75-unit character (for reference). */
+export const DEFAULT_PROP_HEIGHTS = {
+  'tree-decorated-snow': 9.2,
+  'tree-snow-a': 4.8,
+  'tree-snow-b': 5.2,
+  'tree-snow-c': 4.6,
+  'snowman-hat': DEFAULT_SNOWMAN_HEIGHT,
+  reindeer: 1.85,
+  sled: 0.78,
+  'snow-bunker': 0.72,
+  'snow-pile': 0.6,
+  'present-a-cube': 0.62,
+  'present-a-rectangle': 0.56,
+  'present-b-cube': 0.58,
+  'present-b-round': 0.58,
+  'candy-cane-red': 1.6,
+  'candy-cane-green': 1.6,
+  lantern: 3.8,
+  bench: 1.05,
+  'cabin-fence': 0.95,
+  'gingerbread-man': 0.85,
+  nutcracker: 1.95,
+  'train-locomotive': DEFAULT_TRAIN_LOCO_HEIGHT,
+  'train-tender': 0.64,
+  'train-wagon-logs': 0.76,
+  'cabin-wall': 2.8,
+  'cabin-wall-wreath': 2.8,
+  'cabin-doorway': 2.8,
+  'cabin-window-large': 2.8,
+  'cabin-roof-snow': 4.1,
+}
+
+function stripExt(name) {
+  return String(name || '').replace(/\.glb$/i, '')
+}
+
+function configureColormapTexture(tex) {
+  if (!tex) return null
+  tex.flipY = false
+  tex.colorSpace = T.SRGBColorSpace
+  tex.magFilter = T.NearestFilter
+  tex.minFilter = T.NearestMipmapNearestFilter
+  tex.needsUpdate = true
+  return tex
+}
+
+function applyModelSettings(root, fallbackTexture) {
+  if (!root) return
+  root.traverse((obj) => {
+    if (!obj.isMesh) return
+    obj.castShadow = true
+    obj.receiveShadow = true
+    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
+    for (const mat of mats) {
+      if (!mat) continue
+      if (mat.map) {
+        mat.map.colorSpace = T.SRGBColorSpace
+        mat.map.flipY = false
+      } else if (fallbackTexture) {
+        mat.map = fallbackTexture
+        mat.needsUpdate = true
+      }
+    }
+  })
+}
+
+function measureObject(obj) {
+  obj.updateMatrixWorld(true)
+  const box = new T.Box3().setFromObject(obj)
+  const size = new T.Vector3()
+  const center = new T.Vector3()
+  if (box.isEmpty()) {
+    size.set(1, 1, 1)
+    center.set(0, 0.5, 0)
+    return { box, size, center }
+  }
+  box.getSize(size)
+  box.getCenter(center)
+  return { box, size, center }
+}
+
+/**
+ * Parallel-load all Kenney Mini-Characters and Holiday Kit GLB assets plus fallback colormaps.
+ * Reports loading progress from 0 to 100 via `onProgress`.
+ */
+export async function loadSnowAssets(onProgress) {
+  const gltfLoader = new GLTFLoader()
+  const texLoader = new T.TextureLoader()
+
+  const total = CHAR_FILES.length + HOLIDAY_FILES.length + 2
+  let done = 0
+  const report = () => {
+    if (typeof onProgress === 'function') {
+      onProgress(Math.min(100, Math.round((done / total) * 100)))
+    }
+  }
+  onProgress?.(0)
+
+  const loadTexture = (url) =>
+    texLoader
+      .loadAsync(url)
+      .then((tex) => configureColormapTexture(tex))
+      .catch((err) => {
+        console.warn(`[snow/assets] Failed to load texture ${url}:`, err)
+        return null
+      })
+      .finally(() => {
+        done += 1
+        report()
+      })
+
+  const loadGlb = (url) =>
+    gltfLoader
+      .loadAsync(url)
+      .catch((err) => {
+        console.warn(`[snow/assets] Failed to load model ${url}:`, err)
+        return null
+      })
+      .finally(() => {
+        done += 1
+        report()
+      })
+
+  const charTexPromise = loadTexture(`${BASE}models/chars/Textures/colormap.png`)
+  const holidayTexPromise = loadTexture(`${BASE}models/holiday/Textures/colormap.png`)
+
+  const charPromises = CHAR_FILES.map((file) => loadGlb(`${BASE}models/chars/${file}`))
+  const propPromises = HOLIDAY_FILES.map((file) => loadGlb(`${BASE}models/holiday/${file}`))
+
+  const [charTex, holidayTex, charGltfs, propGltfs] = await Promise.all([
+    charTexPromise,
+    holidayTexPromise,
+    Promise.all(charPromises),
+    Promise.all(propPromises),
+  ])
+
+  const chars = charGltfs.map((gltf, i) => {
+    if (!gltf?.scene) return null
+    applyModelSettings(gltf.scene, charTex)
+    const { size } = measureObject(gltf.scene)
+    return {
+      key: stripExt(CHAR_FILES[i]),
+      scene: gltf.scene,
+      animations: gltf.animations || [],
+      rawSize: size,
+    }
+  })
+
+  const props = {}
+  HOLIDAY_FILES.forEach((file, i) => {
+    const gltf = propGltfs[i]
+    if (!gltf?.scene) return
+    const key = stripExt(file)
+    applyModelSettings(gltf.scene, holidayTex)
+    const { size } = measureObject(gltf.scene)
+    props[key] = {
+      key,
+      scene: gltf.scene,
+      animations: gltf.animations || [],
+      rawSize: size,
+    }
+  })
+
+  onProgress?.(100)
+
+  return {
+    chars,
+    props,
+    textures: {
+      chars: charTex,
+      holiday: holidayTex,
+    },
+    charFiles: [...CHAR_FILES],
+    propKeys: Object.keys(props),
+  }
+}
+
+/**
+ * Clone a cached Holiday Kit prop, scale uniformly (by `targetHeight` when provided, else `scale`),
+ * and align its Box3 bottom strictly to `y = 0`.
+ */
+export function instantiateProp(assets, key, { scale = 1, targetHeight = null } = {}) {
+  const root = new T.Group()
+  const cleanKey = stripExt(key)
+  const entry = assets?.props?.[cleanKey]
+  if (!entry?.scene) {
+    console.warn(`[snow/assets] Unknown prop key "${key}"`)
+    return root
+  }
+
+  root.name = cleanKey
+  const model = entry.scene.clone(true)
+  applyModelSettings(model, assets?.textures?.holiday ?? null)
+
+  const raw = measureObject(model)
+  const rawHeight = raw.size.y > 1e-5 ? raw.size.y : 1
+  const s = targetHeight != null && targetHeight > 0 ? targetHeight / rawHeight : scale
+  model.scale.setScalar(s)
+
+  const scaled = measureObject(model)
+  model.position.y -= scaled.box.min.y
+  root.add(model)
+
+  return root
+}
+
+/**
+ * Instantiate an animated Kenney Mini-Character with shadow disc, optional self ring,
+ * floating nickname/emote sprite, and right-hand charging snowball preview mesh.
+ */
+export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = false, isReal = false } = {}) {
+  const root = new T.Group()
+  const list = Array.isArray(assets?.chars) ? assets.chars : []
+  const count = list.length || 1
+  const safeIdx = ((Math.floor(Number(charIdx) || 0) % count) + count) % count
+  const entry = list[safeIdx] || list.find(Boolean) || null
+
+  let model = new T.Group()
+  let charScale = 1
+  let rawSize = new T.Vector3(0.77, 0.72, 0.42)
+  let mixer = null
+  const actions = {}
+  let currentAction = null
+  let currentAnimName = ''
+  let currentAnimLoop = true
+  let disposed = false
+
+  if (entry?.scene) {
+    model = SkeletonUtils.clone(entry.scene)
+    applyModelSettings(model, assets?.textures?.chars ?? null)
+
+    const raw = measureObject(model)
+    rawSize = raw.size.clone()
+    const rawHeight = raw.size.y > 1e-5 ? raw.size.y : 1
+    charScale = DEFAULT_CHAR_HEIGHT / rawHeight
+    model.scale.setScalar(charScale)
+
+    const scaled = measureObject(model)
+    model.position.y -= scaled.box.min.y
+    root.add(model)
+
+    mixer = new T.AnimationMixer(model)
+    const clipMap = new Map((entry.animations || []).map((clip) => [clip.name, clip]))
+    for (const animName of CHARACTER_ANIM_NAMES) {
+      const clip = clipMap.get(animName)
+      if (clip) {
+        actions[animName] = mixer.clipAction(clip)
+      }
+    }
+  } else {
+    console.warn(`[snow/assets] Missing character model for index ${charIdx}`)
+    mixer = new T.AnimationMixer(model)
+    root.add(model)
+  }
+
+  // Soft ground contact shadow disc
+  const shadowGeo = new T.CircleGeometry(0.58, 22)
+  const shadowMat = new T.MeshBasicMaterial({
+    color: '#5c7ca0',
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+  })
+  const shadow = new T.Mesh(shadowGeo, shadowMat)
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = 0.025
+  root.add(shadow)
+
+  // Golden underfoot highlight ring for the local player
+  let selfRing = null
+  if (isSelf) {
+    const ringGeo = new T.RingGeometry(0.68, 0.82, 32)
+    const ringMat = new T.MeshBasicMaterial({
+      color: '#ffd978',
+      side: T.DoubleSide,
+      transparent: true,
+      opacity: 0.84,
+      depthWrite: false,
+    })
+    selfRing = new T.Mesh(ringGeo, ringMat)
+    selfRing.rotation.x = -Math.PI / 2
+    selfRing.position.y = 0.04
+    root.add(selfRing)
+  }
+
+  // Held charging snowball preview attached to right hand when available
+  const armRight = model.getObjectByName('arm-right')
+  const ballGeo = new T.SphereGeometry(0.18 / (armRight ? charScale : 1), 14, 12)
+  const ballMat = new T.MeshStandardMaterial({
+    color: '#ffffff',
+    roughness: 0.88,
+    emissive: '#cde6ff',
+    emissiveIntensity: 0.25,
+  })
+  const chargeBall = new T.Mesh(ballGeo, ballMat)
+  chargeBall.castShadow = true
+  chargeBall.visible = false
+  if (armRight) {
+    // Kenney character right arm extends along local -X from shoulder pivot
+    const handReach = Math.min(0.42, Math.max(0.22, rawSize.x * 0.5 - 0.14))
+    chargeBall.position.set(-handReach, 0, 0.02)
+    armRight.add(chargeBall)
+  } else {
+    chargeBall.position.set(-0.46, 0.98, 0.36)
+    root.add(chargeBall)
+  }
+
+  // Overhead floating name / emote bubble sprite
+  let labelName = name
+  const initialTex = new T.CanvasTexture(makeLabelTexture(labelName, { isSelf, isReal }))
+  initialTex.colorSpace = T.SRGBColorSpace
+  const labelMat = new T.SpriteMaterial({
+    map: initialTex,
+    transparent: true,
+    depthTest: false,
+  })
+  const labelSprite = new T.Sprite(labelMat)
+  labelSprite.scale.set(2.4, 0.9, 1)
+  labelSprite.position.y = 2.38
+  root.add(labelSprite)
+
+  const playAnim = (animName, { loop = true, speed = 1, fade = 0.18 } = {}) => {
+    if (disposed || !mixer) return
+    const targetName = actions[animName] ? animName : actions.idle ? 'idle' : ''
+    if (!targetName) return
+    const nextAction = actions[targetName]
+    const isRepeat = loop === true || loop === T.LoopRepeat
+
+    if (currentAction === nextAction && currentAnimName === targetName && isRepeat && currentAnimLoop && nextAction.isRunning()) {
+      nextAction.setEffectiveTimeScale(speed)
+      return
+    }
+
+    nextAction.reset()
+    nextAction.enabled = true
+    nextAction.setEffectiveWeight(1)
+    nextAction.setEffectiveTimeScale(speed)
+
+    if (loop === false || loop === T.LoopOnce) {
+      nextAction.setLoop(T.LoopOnce, 1)
+      nextAction.clampWhenFinished = true
+    } else if (typeof loop === 'number') {
+      nextAction.setLoop(loop, Infinity)
+      nextAction.clampWhenFinished = false
+    } else {
+      nextAction.setLoop(T.LoopRepeat, Infinity)
+      nextAction.clampWhenFinished = false
+    }
+
+    if (currentAction && currentAction !== nextAction && fade > 0) {
+      nextAction.crossFadeFrom(currentAction, fade, false)
+    } else if (currentAction && currentAction !== nextAction) {
+      currentAction.stop()
+    }
+
+    nextAction.play()
+    currentAction = nextAction
+    currentAnimName = targetName
+    currentAnimLoop = isRepeat
+  }
+
+  const update = (dt) => {
+    if (disposed || !mixer) return
+    const safeDt = Math.max(0, Number(dt) || 0)
+    if (safeDt > 0) mixer.update(safeDt)
+  }
+
+  const setLabel = (newName, emote = '') => {
+    if (disposed) return
+    if (newName !== undefined && newName !== null) labelName = newName
+    const canvas = makeLabelTexture(labelName, { isSelf, isReal, emote })
+    const nextTex = new T.CanvasTexture(canvas)
+    nextTex.colorSpace = T.SRGBColorSpace
+    labelMat.map?.dispose()
+    labelMat.map = nextTex
+    labelMat.needsUpdate = true
+  }
+
+  const dispose = () => {
+    if (disposed) return
+    disposed = true
+    if (mixer) {
+      mixer.stopAllAction()
+      mixer.uncacheRoot(model)
+    }
+    labelMat.map?.dispose()
+    labelMat.dispose()
+    shadowGeo.dispose()
+    shadowMat.dispose()
+    if (selfRing) {
+      selfRing.geometry.dispose()
+      selfRing.material.dispose()
+    }
+    ballGeo.dispose()
+    ballMat.dispose()
+  }
+
+  // Start in idle immediately to avoid a bind-pose flash
+  playAnim('idle', { loop: true, speed: 1, fade: 0 })
+
+  return {
+    root,
+    mixer,
+    playAnim,
+    update,
+    setLabel,
+    chargeBall,
+    dispose,
+  }
+}
+
+/**
+ * Create a ground-aligned Kenney top-hat snowman with spring-wobble `tiltGroup`.
+ */
+export function createKenneySnowman(assets, { x = 0, z = 0, scale = 1, rot = 0 } = {}) {
+  const root = new T.Group()
+  root.position.set(x, 0, z)
+  root.rotation.y = rot
+
+  const tiltGroup = new T.Group()
+  root.add(tiltGroup)
+
+  const shadow = new T.Mesh(
+    new T.CircleGeometry(1.12 * scale, 22),
+    new T.MeshBasicMaterial({
+      color: '#5e7da2',
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+    })
+  )
+  shadow.rotation.x = -Math.PI / 2
+  shadow.position.y = 0.025
+  root.add(shadow)
+
+  const snowman = instantiateProp(assets, 'snowman-hat', {
+    targetHeight: DEFAULT_SNOWMAN_HEIGHT * scale,
+  })
+  const measured = measureObject(snowman)
+  snowman.position.x -= measured.center.x
+  snowman.position.z -= measured.center.z
+  tiltGroup.add(snowman)
+
+  return { root, tiltGroup, wobble: 0 }
+}
+
+/**
+ * Assemble the 3-car Kenney holiday train (locomotive + tender + log wagon) sharing one uniform scale
+ * anchored to locomotive height 1.5, oriented forward along +Z, and aligned flush on y = 0.
+ */
+export function createHolidayTrain(assets) {
+  const locoEntry = assets?.props?.['train-locomotive']
+  const locoRawHeight = locoEntry?.rawSize?.y > 1e-5 ? locoEntry.rawSize.y : 0.42827
+  const trainScale = DEFAULT_TRAIN_LOCO_HEIGHT / locoRawHeight
+
+  const buildCar = (key, name) => {
+    const car = new T.Group()
+    car.name = name
+    const entry = assets?.props?.[key]
+    if (!entry?.scene) {
+      console.warn(`[snow/assets] Missing train car "${key}"`)
+      car.userData = { length: 1, width: 0.7, height: 1, couplingOffset: 0 }
+      return car
+    }
+
+    const model = entry.scene.clone(true)
+    applyModelSettings(model, assets?.textures?.holiday ?? null)
+    model.scale.setScalar(trainScale)
+    // Kenney train models face +X natively; rotate -PI/2 around Y so front faces +Z
+    model.rotation.y = -Math.PI / 2
+
+    const bounds = measureObject(model)
+    model.position.x -= bounds.center.x
+    model.position.z -= bounds.center.z
+    model.position.y -= bounds.box.min.y
+    car.add(model)
+
+    car.userData = {
+      length: bounds.size.z,
+      width: bounds.size.x,
+      height: bounds.size.y,
+      couplingOffset: 0,
+    }
+    return car
+  }
+
+  const loco = buildCar('train-locomotive', 'train-loco')
+  const tender = buildCar('train-tender', 'train-tender')
+  const wagon = buildCar('train-wagon-logs', 'train-wagon')
+
+  const tenderOffset = -(loco.userData.length * 0.5 + DEFAULT_TRAIN_GAP + tender.userData.length * 0.5)
+  const wagonOffset = tenderOffset - (tender.userData.length * 0.5 + DEFAULT_TRAIN_GAP + wagon.userData.length * 0.5)
+
+  loco.userData.couplingOffset = 0
+  tender.userData.couplingOffset = tenderOffset
+  wagon.userData.couplingOffset = wagonOffset
+
+  loco.position.z = 0
+  tender.position.z = tenderOffset
+  wagon.position.z = wagonOffset
+
+  return { loco, tender, wagon }
+}

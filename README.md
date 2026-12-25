@@ -23,3 +23,7 @@ npm run build
 ## 开源许可
 
 本项目的 3D 渲染与基础交互基于 MIT 许可的 `Aurora Noël`（`Copyright (c) 2026 wdaaaa`），完整许可证见 [LICENSE-Aurora-Noel.txt](./LICENSE-Aurora-Noel.txt)；字体遵循 OFL 协议（见 `public/fonts/OFL-*.txt`）。
+
+## 多人雪地大雪仗（CC0 资产致谢）
+
+新增的「雪地大雪仗」模式使用了 **Kenney** 发布的 **CC0 1.0 Public Domain** 3D 美术资产（Holiday Kit 与 Mini Characters，来源 `https://kenney.nl` / 镜像 `shorepine/kenney`），以及 [Trystero](https://github.com/dmotz/trystero)（MIT）实现零服务器 WebRTC P2P 多人联机（搭配 `BroadcastChannel` 同机多标签瞬时同步）。
