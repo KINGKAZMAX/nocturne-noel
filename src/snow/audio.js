@@ -233,6 +233,137 @@ class SnowAudio {
     ng.connect(ctx.destination)
     noise.start(shimStart)
   }
+
+  playKnockdown(mega = false) {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const t = ctx.currentTime
+    // Heavy punchy sub-bass thump
+    const sub = ctx.createOscillator()
+    sub.type = 'sine'
+    sub.frequency.setValueAtTime(mega ? 150 : 128, t)
+    sub.frequency.exponentialRampToValueAtTime(38, t + 0.24)
+    const sg = ctx.createGain()
+    sg.gain.setValueAtTime(mega ? 0.28 : 0.2, t)
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.26)
+    sub.connect(sg)
+    sg.connect(ctx.destination)
+    sub.start(t)
+    sub.stop(t + 0.28)
+
+    // Muffled snow impact fwoomp
+    const dur = mega ? 0.24 : 0.16
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3))
+    }
+    const noise = ctx.createBufferSource()
+    noise.buffer = buf
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = mega ? 680 : 880
+    const ng = ctx.createGain()
+    ng.gain.setValueAtTime(mega ? 0.26 : 0.18, t)
+    ng.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    noise.connect(lp)
+    lp.connect(ng)
+    ng.connect(ctx.destination)
+    noise.start(t)
+
+    // Playful dizzy descending warble
+    const w = ctx.createOscillator()
+    w.type = 'triangle'
+    w.frequency.setValueAtTime(mega ? 620 : 520, t + 0.05)
+    w.frequency.exponentialRampToValueAtTime(210, t + 0.34)
+    const wg = ctx.createGain()
+    wg.gain.setValueAtTime(0.001, t + 0.04)
+    wg.gain.exponentialRampToValueAtTime(0.075, t + 0.08)
+    wg.gain.exponentialRampToValueAtTime(0.001, t + 0.36)
+    w.connect(wg)
+    wg.connect(ctx.destination)
+    w.start(t + 0.04)
+    w.stop(t + 0.38)
+  }
+
+  playBodyLand(hard = false) {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const dur = hard ? 0.16 : 0.1
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.36))
+    }
+    const noise = ctx.createBufferSource()
+    noise.buffer = buf
+    const lp = ctx.createBiquadFilter()
+    lp.type = 'lowpass'
+    lp.frequency.value = hard ? 520 : 760
+    const ng = ctx.createGain()
+    ng.gain.setValueAtTime(hard ? 0.22 : 0.09, t)
+    ng.gain.exponentialRampToValueAtTime(0.001, t + dur)
+    noise.connect(lp)
+    lp.connect(ng)
+    ng.connect(ctx.destination)
+    noise.start(t)
+    if (hard) {
+      const th = ctx.createOscillator()
+      th.type = 'sine'
+      th.frequency.setValueAtTime(92, t)
+      th.frequency.exponentialRampToValueAtTime(34, t + 0.14)
+      const tg = ctx.createGain()
+      tg.gain.setValueAtTime(0.16, t)
+      tg.gain.exponentialRampToValueAtTime(0.001, t + 0.15)
+      th.connect(tg)
+      tg.connect(ctx.destination)
+      th.start(t)
+      th.stop(t + 0.17)
+    }
+  }
+
+  playBounce() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const t = ctx.currentTime
+    const osc = ctx.createOscillator()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(210, t)
+    osc.frequency.exponentialRampToValueAtTime(490, t + 0.09)
+    osc.frequency.exponentialRampToValueAtTime(290, t + 0.18)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.09, t)
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.2)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(t)
+    osc.stop(t + 0.22)
+  }
+
+  playTrainBump() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    const t = ctx.currentTime
+    ;[392, 493.88].forEach((freq) => {
+      const osc = ctx.createOscillator()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(freq, t)
+      const lp = ctx.createBiquadFilter()
+      lp.type = 'lowpass'
+      lp.frequency.value = 1100
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.025)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.34)
+      osc.connect(lp)
+      lp.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.36)
+    })
+    this.playKnockdown(true)
+  }
 }
 
 export const snowAudio = new SnowAudio()

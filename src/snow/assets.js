@@ -58,9 +58,14 @@ const CHARACTER_ANIM_NAMES = [
   'walk',
   'sprint',
   'jump',
+  'fall',
+  'crouch',
+  'sit',
   'interact-right',
+  'attack-melee-right',
   'holding-both',
   'emote-yes',
+  'emote-no',
   'die',
 ]
 
@@ -454,6 +459,9 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   let currentAnimLoop = true
   let disposed = false
 
+  const bodyPivot = new T.Group()
+  root.add(bodyPivot)
+
   if (entry?.scene) {
     model = SkeletonUtils.clone(entry.scene)
     applyModelSettings(model, assets?.textures?.chars ?? null, {
@@ -468,7 +476,7 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
 
     const scaled = measureObject(model)
     model.position.y -= scaled.box.min.y
-    root.add(model)
+    bodyPivot.add(model)
 
     mixer = new T.AnimationMixer(model)
     const clipMap = new Map((entry.animations || []).map((clip) => [clip.name, clip]))
@@ -481,7 +489,7 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   } else {
     console.warn(`[snow/assets] Missing character model for index ${charIdx}`)
     mixer = new T.AnimationMixer(model)
-    root.add(model)
+    bodyPivot.add(model)
   }
 
   // Soft ground contact shadow disc
@@ -552,6 +560,20 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   labelSprite.scale.set(2.8, 1.05, 1)
   labelSprite.position.y = 2.48
   root.add(labelSprite)
+
+  // Orbiting golden dizzy stars shown when knocked down / stunned
+  const dizzyGroup = new T.Group()
+  dizzyGroup.position.y = 1.65
+  dizzyGroup.visible = false
+  const dizzyStarGeo = new T.OctahedronGeometry(0.115, 0)
+  const dizzyStarMat = new T.MeshBasicMaterial({ color: '#ffe169' })
+  for (let i = 0; i < 3; i++) {
+    const ang = (i / 3) * Math.PI * 2
+    const star = new T.Mesh(dizzyStarGeo, dizzyStarMat)
+    star.position.set(Math.cos(ang) * 0.56, 0, Math.sin(ang) * 0.56)
+    dizzyGroup.add(star)
+  }
+  root.add(dizzyGroup)
 
   const playAnim = (animName, { loop = true, speed = 1, fade = 0.18 } = {}) => {
     if (disposed || !mixer) return
@@ -629,6 +651,8 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     }
     ballGeo.dispose()
     ballMat.dispose()
+    dizzyStarGeo.dispose()
+    dizzyStarMat.dispose()
   }
 
   // Start in idle immediately to avoid a bind-pose flash
@@ -636,6 +660,9 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
 
   return {
     root,
+    bodyPivot,
+    dizzyGroup,
+    labelSprite,
     mixer,
     playAnim,
     update,

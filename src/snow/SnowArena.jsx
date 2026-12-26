@@ -105,6 +105,7 @@ export function SnowArena() {
   const [loadingPct, setLoadingPct] = useState(8)
 
   const apiRef = useRef(null)
+  const hitFlashRef = useRef(null)
   const joyRef = useRef({ active: false, dx: 0, dy: 0, originX: 0, originY: 0 })
   const knobRef = useRef(null)
   const toastTimer = useRef(null)
@@ -511,6 +512,76 @@ export function SnowArena() {
       })
     }
 
+    // Impact Shockwave Rings & Directional Snow Spray Cones
+    const shockwaves = []
+    const shockGeo = new T.RingGeometry(0.32, 0.56, 24)
+    const spawnShockwave = (x, y, z, color = '#e6f7ff', maxScale = 2.6, flat = false) => {
+      const mat = new T.MeshBasicMaterial({
+        color, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false,
+      })
+      const ring = new T.Mesh(shockGeo, mat)
+      ring.position.set(x, y, z)
+      if (flat) ring.rotation.x = -Math.PI / 2
+      else ring.lookAt(camera.position)
+      scene.add(ring)
+      shockwaves.push({ mesh: ring, mat, age: 0, dur: 0.34, maxScale, flat })
+    }
+
+    const spawnImpactCone = (x, y, z, dirX, dirZ, count = 16, power = 7.2, tone = 'snow') => {
+      if (bursts.length > 300) return
+      const mat = puffMats[tone] || puffMats.snow
+      const baseAng = Math.atan2(dirZ, dirX)
+      for (let i = 0; i < count; i++) {
+        const m = new T.Mesh(puffGeo, mat)
+        m.position.set(x, y, z)
+        const spread = baseAng + rand(-0.68, 0.68)
+        const spd = rand(power * 0.45, power)
+        m.userData = {
+          vx: Math.cos(spread) * spd,
+          vy: rand(1.6, power * 0.72),
+          vz: Math.sin(spread) * spd,
+          life: rand(0.36, 0.78),
+          maxLife: 0.78,
+          gravity: 13.5,
+          scaleMul: rand(0.85, 1.35),
+        }
+        scene.add(m)
+        bursts.push(m)
+      }
+    }
+
+    const initPhysics = (ent) => {
+      ent.vx = ent.vx ?? 0
+      ent.vy = ent.vy ?? 0
+      ent.vz = ent.vz ?? 0
+      ent.knockState = 'none' // 'none' | 'airborne' | 'sliding' | 'dizzy' | 'getup'
+      ent.knockTimer = 0
+      ent.stumbleTimer = 0
+      ent.squash = 1.0
+      ent.squashVel = 0
+      ent.tiltX = 0
+      ent.tiltZ = 0
+      ent.skidTick = 0
+      ent.wasAirborne = false
+      ent.dizzyAngle = 0
+      ent.trainCooldown = 0
+      ent.dominoOwner = null
+      ent.dominoHitSet = null
+      return ent
+    }
+
+    const triggerHitFlash = (color = 'rgba(180,232,255,0.42)') => {
+      const el = hitFlashRef.current
+      if (!el) return
+      el.style.background = `radial-gradient(circle, transparent 42%, ${color} 100%)`
+      el.style.opacity = '1'
+      hitFlashAlpha = 1.0
+    }
+
+    let hitstopTimer = 0
+    let hitFlashAlpha = 0
+    let fovPunch = 0
+
     // 3D-Projected Floating Popups (throttled state sync)
     const popupsRaw = []
     const projVec = new T.Vector3()
@@ -648,9 +719,85 @@ export function SnowArena() {
         scale: data.scale ?? 1,
         rot: data.rot ?? rand(-0.6, 0.6),
       })
+      obj.wobbleVel = 0
+      obj.wobbleAngle = 0
+      obj.hitDirX = 1
+      obj.hitDirZ = 0
       scene.add(obj.root)
       snowmen.set(data.id, { data, obj })
       setSnowmanCount(snowmen.size)
+    }
+
+    const applyKnockback = (tgt, dirX, dirZ, strength, liftY, {
+      isMega = false, isDomino = false, isTrain = false, ownerId = null, isLocalShooter = false, sync = false,
+    } = {}) => {
+      if (!tgt) return
+      const dLen = Math.hypot(dirX, dirZ) || 1
+      const ux = dirX / dLen
+      const uz = dirZ / dLen
+
+      // Escalate quick 2nd hit within 2.4s into a FULL launch knockdown!
+      const fullKnockdown = isMega || isDomino || isTrain || tgt.stumbleTimer > 0 || tgt.knockState !== 'none'
+      tgt.stumbleTimer = 2.4
+      tgt.vx = ux * strength
+      tgt.vz = uz * strength
+      tgt.vy = Math.max(tgt.vy || 0, liftY)
+      tgt.y = Math.max(tgt.y, 0.04)
+      // Turn to face incoming impact so 'die' / backward pitch flips away dramatically!
+      tgt.rot = Math.atan2(-ux, -uz)
+      tgt.squash = fullKnockdown ? 0.68 : 0.78
+      tgt.squashVel = 0
+      tgt.wasAirborne = true
+      tgt.dominoOwner = isLocalShooter ? localIdRef.current : ownerId
+      tgt.dominoHitSet = new Set([tgt.id])
+
+      if (fullKnockdown) {
+        tgt.knockState = 'airborne'
+        tgt.knockTimer = isMega || isTrain ? 1.5 : 1.05
+        tgt.tiltX = -0.35
+        tgt.char.playAnim('fall', { loop: true, speed: 1.5, fade: 0.06 })
+        if (tgt.char.dizzyGroup) tgt.char.dizzyGroup.visible = true
+      } else {
+        tgt.knockState = 'sliding'
+        tgt.knockTimer = 0.48
+        tgt.tiltX = -0.45
+        tgt.char.playAnim('emote-no', { loop: false, speed: 1.8, fade: 0.06 })
+      }
+
+      spawnImpactCone(tgt.x + ux * 0.25, tgt.y + 1.05, tgt.z + uz * 0.25, ux, uz, fullKnockdown ? 22 : 12, fullKnockdown ? 8.2 : 5.4, isMega ? 'gold' : 'snow')
+      spawnShockwave(tgt.x, tgt.y + 1.05, tgt.z, isMega ? '#ffcf6b' : '#dcf4ff', fullKnockdown ? 3.0 : 1.9, false)
+
+      if (isTrain) {
+        snowAudio.playTrainBump()
+      } else if (fullKnockdown) {
+        snowAudio.playKnockdown(isMega)
+      } else {
+        snowAudio.playHit(false, 1)
+      }
+
+      // Hitstop + camera punch for juicy tactile feel!
+      if (isLocalShooter || (localPlayer && tgt.id === localPlayer.id)) {
+        hitstopTimer = Math.max(hitstopTimer, fullKnockdown ? 0.052 : 0.028)
+        shakeIntensity = Math.min(0.95, shakeIntensity + (isMega || isTrain ? 0.62 : fullKnockdown ? 0.42 : 0.22))
+        fovPunch = Math.max(fovPunch, isMega || isTrain ? 2.8 : fullKnockdown ? 1.8 : 0.7)
+        if (localPlayer && tgt.id === localPlayer.id) {
+          triggerHitFlash(isTrain ? 'rgba(255,190,95,0.48)' : isMega ? 'rgba(255,125,115,0.45)' : 'rgba(180,232,255,0.4)')
+        }
+      }
+
+      if (sync) {
+        net.sendEvent({
+          type: 'knock',
+          targetId: tgt.id,
+          dirX: ux,
+          dirZ: uz,
+          strength,
+          liftY,
+          isMega,
+          isDomino,
+          isTrain,
+        })
+      }
     }
 
     const rebuildLeaderboard = () => {
@@ -688,7 +835,7 @@ export function SnowArena() {
         if (!assets) return
         let rp = remotePlayers.get(id)
         if (!rp) {
-          rp = {
+          rp = initPhysics({
             id,
             x: st.x ?? 0, z: st.z ?? 11, y: st.y ?? 0, rot: st.rot ?? 0,
             tx: st.x ?? 0, tz: st.z ?? 11, ty: st.y ?? 0, trot: st.rot ?? 0,
@@ -697,7 +844,7 @@ export function SnowArena() {
             score: st.score ?? 0,
             hitTimer: 0, spinTimer: 0, stepDist: 0, emoteTimer: 0,
             char: createKenneyCharacter(assets, st.charIdx ?? 0, st.name || '雪友', { isSelf: false, isReal: true }),
-          }
+          })
           rp.char.root.position.set(rp.x, rp.y, rp.z)
           scene.add(rp.char.root)
           remotePlayers.set(id, rp)
@@ -739,6 +886,18 @@ export function SnowArena() {
           snowAudio.playVictory()
         } else if (evt.type === 'sync-snowmen' && Array.isArray(evt.list)) {
           evt.list.forEach((s) => { if (s?.id) addSnowman(s) })
+        } else if (evt.type === 'knock') {
+          const allTargets = [...aiKids, ...Array.from(remotePlayers.values()), ...(localPlayer ? [localPlayer] : [])]
+          const tgt = allTargets.find((c) => c.id === evt.targetId)
+          if (tgt) {
+            applyKnockback(tgt, evt.dirX, evt.dirZ, evt.strength || 10, evt.liftY || 4.2, {
+              isMega: Boolean(evt.isMega),
+              isDomino: Boolean(evt.isDomino),
+              isTrain: Boolean(evt.isTrain),
+              ownerId: evt.senderId,
+              sync: false,
+            })
+          }
         } else if (evt.type === 'emote') {
           const rp = remotePlayers.get(evt.senderId)
           if (rp) {
@@ -782,8 +941,8 @@ export function SnowArena() {
       const vx = dirX * (dist / flightTime)
       const vz = dirZ * (dist / flightTime)
       const vy = (0.7 - startY0 + 0.5 * gravity * flightTime * flightTime) / flightTime
-      const mega = forceMega || charge > 0.62
-      const radius = forceMega ? 0.5 : 0.2 + charge * 0.24
+      const mega = forceMega || charge > 0.45
+      const radius = forceMega ? 0.5 : 0.2 + charge * 0.26
       return { startX0, startY0, startZ0, vx, vy, vz, dirX, dirZ, flightTime, mega, radius }
     }
 
@@ -1205,12 +1364,12 @@ export function SnowArena() {
       SEED_SNOWMEN.forEach((s) => addSnowman(s))
 
       // 7. Spawn Local Player at (0, 12.8) facing straight at the Christmas Tree!
-      localPlayer = {
+      localPlayer = initPhysics({
         id: localIdRef.current,
         x: startX, z: startZ, y: 0, vy: 0, vx: 0, vz: 0, rot: Math.PI,
         stepDist: 0, hitTimer: 0, spinTimer: 0, emoteTimer: 0,
         char: createKenneyCharacter(assets, profileRef.current.charIdx, profileRef.current.name, { isSelf: true }),
-      }
+      })
       localPlayer.char.root.position.set(localPlayer.x, 0, localPlayer.z)
       localPlayer.char.root.rotation.y = localPlayer.rot
       scene.add(localPlayer.char.root)
@@ -1222,14 +1381,14 @@ export function SnowArena() {
         const safe = resolveWithProps(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.7)
         const charIdx = (i + 1) % CHAR_OPTIONS.length
         const name = AI_NAMES[i % AI_NAMES.length]
-        const ent = {
+        const ent = initPhysics({
           id: `ai-${i}`, name, charIdx, score: 0,
           x: safe.x, z: safe.z, y: 0, rot: rand(0, Math.PI * 2),
           targetX: rand(-18, 18), targetZ: rand(-18, 18),
           nextThink: rand(0.6, 2.6), nextThrow: rand(1.8, 4.8),
           hitTimer: 0, spinTimer: 0, stepDist: 0, emoteTimer: 0,
           char: createKenneyCharacter(assets, charIdx, name, { isSelf: false, isReal: false }),
-        }
+        })
         ent.char.root.position.set(ent.x, 0, ent.z)
         scene.add(ent.char.root)
         return ent
@@ -1259,10 +1418,176 @@ export function SnowArena() {
 
     const frame = (ts) => {
       rafId = requestAnimationFrame(frame)
-      const dt = Math.min(0.05, (ts - lastTs) / 1000)
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000)
       lastTs = ts
+
+      // Fade screen impact vignette smoothly even during hitstop
+      if (hitFlashAlpha > 0.01 && hitFlashRef.current) {
+        hitFlashAlpha = Math.max(0, hitFlashAlpha - rawDt * 3.8)
+        hitFlashRef.current.style.opacity = String(hitFlashAlpha)
+      }
+
+      // Impact hitstop freeze-frame (keeps camera shake buzzing for crisp punch!)
+      let dt = rawDt
+      if (hitstopTimer > 0) {
+        hitstopTimer = Math.max(0, hitstopTimer - rawDt)
+        if (shakeIntensity > 0.005) {
+          camera.position.x += (Math.random() - 0.5) * shakeIntensity * 0.45
+          camera.position.y += (Math.random() - 0.5) * shakeIntensity * 0.35
+        }
+        renderer.render(scene, camera)
+        return
+      }
       elapsed += dt
       skyMat.uniforms.uTime.value = elapsed
+
+      // Helper: damped squash-and-stretch + tilt/dizzy/slide/wall-bounce/get-up physics step
+      const stepPhysicsVisuals = (ent, stepDt) => {
+        if (ent.stumbleTimer > 0) ent.stumbleTimer = Math.max(0, ent.stumbleTimer - stepDt)
+        if (ent.trainCooldown > 0) ent.trainCooldown = Math.max(0, ent.trainCooldown - stepDt)
+
+        // Damped harmonic spring for volume-preserving squash & stretch
+        const k = 220
+        const damp = 14
+        const acc = (1.0 - ent.squash) * k - ent.squashVel * damp
+        ent.squashVel += acc * stepDt
+        ent.squash = Math.max(0.55, Math.min(1.42, ent.squash + ent.squashVel * stepDt))
+        const sy = ent.squash
+        const sxz = 1 / Math.sqrt(Math.max(0.3, sy))
+        ent.char.bodyPivot?.scale.set(sxz, sy, sxz)
+
+        // Spin dizzy stars while knocked down / dizzy
+        const showStars = ent.knockState === 'airborne' || ent.knockState === 'dizzy' || (ent.knockState === 'sliding' && ent.knockTimer > 0.35)
+        if (ent.char.dizzyGroup) {
+          ent.char.dizzyGroup.visible = showStars
+          if (showStars) {
+            ent.dizzyAngle += stepDt * 6.5
+            ent.char.dizzyGroup.rotation.y = ent.dizzyAngle
+            ent.char.dizzyGroup.position.y = ent.knockState === 'dizzy' || ent.knockState === 'sliding' ? 1.02 : 1.72
+          }
+        }
+        // Keep overhead nameplate readable & track lower knocked-down height
+        if (ent.char.labelSprite) {
+          const targetLabelY = ent.knockState === 'dizzy' || ent.knockState === 'sliding' ? 1.72 : 2.48
+          ent.char.labelSprite.position.y += (targetLabelY - ent.char.labelSprite.position.y) * Math.min(1, stepDt * 12)
+        }
+
+        // Smooth body pitch/roll angles
+        if (ent.char.bodyPivot) {
+          ent.char.bodyPivot.rotation.x += (ent.tiltX - ent.char.bodyPivot.rotation.x) * Math.min(1, stepDt * 12)
+          ent.char.bodyPivot.rotation.z += (ent.tiltZ - ent.char.bodyPivot.rotation.z) * Math.min(1, stepDt * 12)
+        }
+      }
+
+      const stepKnockbackMotion = (ent, stepDt, isLocal = false) => {
+        if (ent.knockState === 'none') return false
+        const onIce = isOnPond(ent.x, ent.z)
+        if (ent.knockState === 'airborne') {
+          ent.vy -= 22 * stepDt
+          ent.y += ent.vy * stepDt
+          ent.tiltX = Math.max(-1.45, ent.tiltX - stepDt * 4.5)
+          const nx = ent.x + ent.vx * stepDt
+          const nz = ent.z + ent.vz * stepDt
+          const res = resolveWithProps(nx, nz, 0.56)
+          // Wall bounce off cabin / bunker / tree!
+          if (Math.hypot(res.x - nx, res.z - nz) > 0.04) {
+            ent.vx *= -0.42
+            ent.vz *= -0.42
+            spawnBurst(res.x, ent.y + 0.65, res.z, 10, 3.8)
+            snowAudio.playBounce()
+          }
+          ent.x = res.x
+          ent.z = res.z
+          if (ent.y <= 0) {
+            ent.y = 0
+            ent.vy = 0
+            ent.knockState = 'sliding'
+            ent.squash = 0.62
+            ent.squashVel = 0
+            ent.tiltX = 0
+            ent.char.playAnim('die', { loop: false, speed: 2.0, fade: 0.06 })
+            trail.stamp(ent.x, ent.z, 0.88, 0.85)
+            spawnBurst(ent.x, 0.25, ent.z, 16, 5.2)
+            spawnShockwave(ent.x, 0.08, ent.z, '#e8f6ff', 2.4, true)
+            snowAudio.playBodyLand(true)
+            if (isLocal || (localPlayer && Math.hypot(ent.x - localPlayer.x, ent.z - localPlayer.z) < 12)) {
+              shakeIntensity = Math.min(0.85, shakeIntensity + 0.28)
+            }
+          }
+        } else if (ent.knockState === 'sliding') {
+          const friction = onIce ? 1.35 : 5.6
+          const damp = Math.exp(-friction * stepDt)
+          ent.vx *= damp
+          ent.vz *= damp
+          const spd = Math.hypot(ent.vx, ent.vz)
+          if (spd > 0.2) {
+            const nx = ent.x + ent.vx * stepDt
+            const nz = ent.z + ent.vz * stepDt
+            const res = resolveWithProps(nx, nz, 0.56)
+            if (Math.hypot(res.x - nx, res.z - nz) > 0.04) {
+              ent.vx *= -0.45
+              ent.vz *= -0.45
+              spawnBurst(res.x, 0.35, res.z, 8, 3.4)
+              snowAudio.playBounce()
+            }
+            ent.x = res.x
+            ent.z = res.z
+            ent.skidTick += stepDt
+            if (ent.skidTick > 0.045) {
+              ent.skidTick = 0
+              trail.stamp(ent.x, ent.z, 0.62, onIce ? 0.2 : 0.72)
+              spawnBurst(ent.x, 0.16, ent.z, 2, 2.2, onIce ? 'ice' : 'snow', 0.9)
+            }
+          }
+          ent.knockTimer -= stepDt
+          if (spd < 0.75 && ent.knockTimer <= 0.6) {
+            ent.knockState = 'dizzy'
+            ent.knockTimer = Math.max(0.35, ent.knockTimer)
+            ent.char.playAnim('sit', { loop: true, speed: 1.0, fade: 0.18 })
+          }
+          if (ent.knockTimer <= 0) {
+            ent.knockState = 'getup'
+            ent.knockTimer = 0.28
+            ent.vy = 2.8
+            ent.squash = 1.24
+            ent.char.playAnim('emote-no', { loop: false, speed: 1.6, fade: 0.1 })
+            spawnBurst(ent.x, 0.55, ent.z, 10, 3.2)
+          }
+        } else if (ent.knockState === 'dizzy') {
+          ent.vx *= Math.exp(-8 * stepDt)
+          ent.vz *= Math.exp(-8 * stepDt)
+          ent.tiltZ = Math.sin(elapsed * 9) * 0.08
+          ent.knockTimer -= stepDt
+          if (ent.knockTimer <= 0) {
+            ent.knockState = 'getup'
+            ent.knockTimer = 0.3
+            ent.vy = 3.2
+            ent.squash = 1.26
+            ent.tiltZ = 0
+            ent.tiltX = 0
+            ent.char.playAnim('emote-no', { loop: false, speed: 1.6, fade: 0.1 })
+            spawnBurst(ent.x, 0.55, ent.z, 12, 3.6)
+          }
+        } else if (ent.knockState === 'getup') {
+          ent.vy -= 20 * stepDt
+          ent.y = Math.max(0, ent.y + ent.vy * stepDt)
+          ent.tiltX *= Math.exp(-12 * stepDt)
+          ent.tiltZ *= Math.exp(-12 * stepDt)
+          ent.knockTimer -= stepDt
+          if (ent.knockTimer <= 0 && ent.y <= 0.02) {
+            ent.y = 0
+            ent.vy = 0
+            ent.knockState = 'none'
+            ent.dominoOwner = null
+            ent.dominoHitSet = null
+          }
+        }
+        ent.char.root.position.set(ent.x, ent.y, ent.z)
+        ent.char.root.rotation.y = ent.rot
+        ent.char.update(stepDt)
+        stepPhysicsVisuals(ent, stepDt)
+        return true
+      }
 
       // Smooth Day ↔ Night Atmospheric Transition
       const targetDay = dayModeRef.current === 'day' ? 1 : 0
@@ -1428,88 +1753,104 @@ export function SnowArena() {
       }
 
       if (localPlayer) {
-        let moveX = 0
-        let moveZ = 0
-        if (keys.has('w') || keys.has('arrowup')) moveZ -= 1
-        if (keys.has('s') || keys.has('arrowdown')) moveZ += 1
-        if (keys.has('a') || keys.has('arrowleft')) moveX -= 1
-        if (keys.has('d') || keys.has('arrowright')) moveX += 1
-        if (joyRef.current.active) {
-          moveX += joyRef.current.dx
-          moveZ += joyRef.current.dy
-        }
-        const len = Math.hypot(moveX, moveZ)
-        const sprint = keys.has('shift')
-        const onIce = isOnPond(localPlayer.x, localPlayer.z)
-        const speedBoost = powerupState?.type?.id === 'speed' ? 1.45 : 1.0
-        const baseSpd = (sprint ? 11.6 : 7.8) * (onIce ? 1.36 : 1.0) * speedBoost
+        const knockedOut = stepKnockbackMotion(localPlayer, dt, true)
+        if (!knockedOut) {
+          let moveX = 0
+          let moveZ = 0
+          if (keys.has('w') || keys.has('arrowup')) moveZ -= 1
+          if (keys.has('s') || keys.has('arrowdown')) moveZ += 1
+          if (keys.has('a') || keys.has('arrowleft')) moveX -= 1
+          if (keys.has('d') || keys.has('arrowright')) moveX += 1
+          if (joyRef.current.active) {
+            moveX += joyRef.current.dx
+            moveZ += joyRef.current.dy
+          }
+          const len = Math.hypot(moveX, moveZ)
+          const sprint = keys.has('shift')
+          const onIce = isOnPond(localPlayer.x, localPlayer.z)
+          const speedBoost = powerupState?.type?.id === 'speed' ? 1.45 : 1.0
+          const baseSpd = (sprint ? 11.6 : 7.8) * (onIce ? 1.36 : 1.0) * speedBoost
 
-        let desiredVX = 0
-        let desiredVZ = 0
-        if (len > 0.08) {
-          const nx = moveX / Math.max(1, len)
-          const nz = moveZ / Math.max(1, len)
-          const cos = Math.cos(camYaw)
-          const sin = Math.sin(camYaw)
-          const wx = nx * cos + nz * sin
-          const wz = -nx * sin + nz * cos
-          const mag = baseSpd * Math.min(1, len)
-          desiredVX = wx * mag
-          desiredVZ = wz * mag
-          localPlayer.rot = lerpAngle(localPlayer.rot, Math.atan2(wx, wz), Math.min(1, dt * 14))
-        }
+          let desiredVX = 0
+          let desiredVZ = 0
+          if (len > 0.08) {
+            const nx = moveX / Math.max(1, len)
+            const nz = moveZ / Math.max(1, len)
+            const cos = Math.cos(camYaw)
+            const sin = Math.sin(camYaw)
+            const wx = nx * cos + nz * sin
+            const wz = -nx * sin + nz * cos
+            const mag = baseSpd * Math.min(1, len)
+            desiredVX = wx * mag
+            desiredVZ = wz * mag
+            const targetRot = Math.atan2(wx, wz)
+            let rotDiff = ((targetRot - localPlayer.rot + Math.PI) % (Math.PI * 2)) - Math.PI
+            if (rotDiff < -Math.PI) rotDiff += Math.PI * 2
+            localPlayer.tiltZ = Math.max(-0.22, Math.min(0.22, -rotDiff * (onIce ? 0.36 : 0.16)))
+            localPlayer.rot = lerpAngle(localPlayer.rot, targetRot, Math.min(1, dt * 14))
+          } else {
+            localPlayer.tiltZ *= Math.exp(-10 * dt)
+          }
 
-        // Smooth glide drift momentum on the frozen ice pond!
-        const accel = onIce ? 3.2 : 18.0
-        localPlayer.vx += (desiredVX - localPlayer.vx) * Math.min(1, dt * accel)
-        localPlayer.vz += (desiredVZ - localPlayer.vz) * Math.min(1, dt * accel)
-        const curSpeed = Math.hypot(localPlayer.vx, localPlayer.vz)
-        if (curSpeed > 0.05) {
-          const next = resolveWithProps(localPlayer.x + localPlayer.vx * dt, localPlayer.z + localPlayer.vz * dt, 0.56)
-          const moved = Math.hypot(next.x - localPlayer.x, next.z - localPlayer.z)
-          localPlayer.x = next.x
-          localPlayer.z = next.z
-          localPlayer.stepDist += moved
+          // Smooth glide drift momentum on the frozen ice pond!
+          const accel = onIce ? 3.2 : 18.0
+          localPlayer.vx += (desiredVX - localPlayer.vx) * Math.min(1, dt * accel)
+          localPlayer.vz += (desiredVZ - localPlayer.vz) * Math.min(1, dt * accel)
+          const curSpeed = Math.hypot(localPlayer.vx, localPlayer.vz)
+          localPlayer.tiltX = Math.min(0.18, (curSpeed / 12) * 0.16)
+          if (curSpeed > 0.05) {
+            const next = resolveWithProps(localPlayer.x + localPlayer.vx * dt, localPlayer.z + localPlayer.vz * dt, 0.56)
+            const moved = Math.hypot(next.x - localPlayer.x, next.z - localPlayer.z)
+            localPlayer.x = next.x
+            localPlayer.z = next.z
+            localPlayer.stepDist += moved
 
-          if (localPlayer.y <= 0.02 && localPlayer.stepDist > (onIce ? 0.42 : 0.55)) {
-            localPlayer.stepDist = 0
-            trail.stamp(localPlayer.x, localPlayer.z, onIce ? 0.18 : 0.46, onIce ? 0.12 : 0.56)
-            snowAudio.playStep(sprint)
-            if (powerupState?.type?.id === 'speed') {
-              spawnBurst(localPlayer.x, 0.18, localPlayer.z, 2, 2.2, pick(['gold', 'ice', 'mint', 'pink']))
-            } else if (onIce) {
-              spawnBurst(localPlayer.x, 0.12, localPlayer.z, 2, 1.8, 'ice', 0.75)
-            } else if (sprint) {
-              spawnBurst(localPlayer.x, 0.15, localPlayer.z, 2, 2.0)
+            if (localPlayer.y <= 0.02 && localPlayer.stepDist > (onIce ? 0.42 : 0.55)) {
+              localPlayer.stepDist = 0
+              trail.stamp(localPlayer.x, localPlayer.z, onIce ? 0.18 : 0.46, onIce ? 0.12 : 0.56)
+              snowAudio.playStep(sprint)
+              if (powerupState?.type?.id === 'speed') {
+                spawnBurst(localPlayer.x, 0.18, localPlayer.z, 2, 2.2, pick(['gold', 'ice', 'mint', 'pink']))
+              } else if (onIce) {
+                spawnBurst(localPlayer.x, 0.12, localPlayer.z, 2, 1.8, 'ice', 0.75)
+              } else if (sprint) {
+                spawnBurst(localPlayer.x, 0.15, localPlayer.z, 2, 2.0)
+              }
             }
           }
-        }
 
-        localPlayer.vy -= 22 * dt
-        localPlayer.y += localPlayer.vy * dt
-        if (localPlayer.y < 0) { localPlayer.y = 0; localPlayer.vy = 0 }
+          const wasUp = localPlayer.y > 0.06
+          localPlayer.vy -= 22 * dt
+          localPlayer.y += localPlayer.vy * dt
+          if (localPlayer.y <= 0) {
+            if (wasUp && localPlayer.vy < -3.5) {
+              localPlayer.squash = 0.74
+              spawnBurst(localPlayer.x, 0.1, localPlayer.z, 8, 2.8)
+              snowAudio.playBodyLand(false)
+            }
+            localPlayer.y = 0
+            localPlayer.vy = 0
+          }
 
-        localPlayer.char.root.position.set(localPlayer.x, localPlayer.y, localPlayer.z)
-        if (localPlayer.spinTimer > 0) {
-          localPlayer.spinTimer = Math.max(0, localPlayer.spinTimer - dt)
-          localPlayer.char.root.rotation.y = localPlayer.rot + localPlayer.spinTimer * 12
-        } else {
+          localPlayer.char.root.position.set(localPlayer.x, localPlayer.y, localPlayer.z)
           localPlayer.char.root.rotation.y = localPlayer.rot
-        }
 
-        // Authentic Kenney Skeletal Clips
-        if (localPlayer.hitTimer > 0) {
-          localPlayer.hitTimer = Math.max(0, localPlayer.hitTimer - dt)
-        } else if (localPlayer.y > 0.08) {
-          localPlayer.char.playAnim('jump')
-        } else if (buildState.step > 0 && curSpeed > 0.45) {
-          localPlayer.char.playAnim('holding-both', { speed: 1.2 })
-        } else if (curSpeed > 0.45) {
-          localPlayer.char.playAnim(sprint || speedBoost > 1 ? 'sprint' : 'walk', { speed: sprint || speedBoost > 1 ? 1.28 : 1.0 })
-        } else {
-          localPlayer.char.playAnim('idle')
+          // Authentic Kenney Skeletal Clips
+          if (localPlayer.hitTimer > 0) {
+            localPlayer.hitTimer = Math.max(0, localPlayer.hitTimer - dt)
+          } else if (localPlayer.y > 0.08) {
+            localPlayer.char.playAnim(localPlayer.vy > -1 ? 'jump' : 'fall')
+          } else if (buildState.step > 0 && curSpeed > 0.45) {
+            localPlayer.char.playAnim('holding-both', { speed: 1.2 })
+          } else if (curSpeed > 0.45) {
+            localPlayer.char.playAnim(sprint || speedBoost > 1 ? 'sprint' : 'walk', { speed: sprint || speedBoost > 1 ? 1.28 : 1.0 })
+          } else {
+            localPlayer.char.playAnim('idle')
+          }
+          localPlayer.char.update(dt)
+          stepPhysicsVisuals(localPlayer, dt)
         }
-        localPlayer.char.update(dt)
+        const curSpeed = Math.hypot(localPlayer.vx, localPlayer.vz)
 
         if (localPlayer.emoteTimer > 0) {
           localPlayer.emoteTimer -= dt
@@ -1597,6 +1938,14 @@ export function SnowArena() {
           camera.position.x += (Math.random() - 0.5) * shakeIntensity * 0.75
           camera.position.y += (Math.random() - 0.5) * shakeIntensity * 0.55
         }
+        if (fovPunch > 0.01) {
+          fovPunch = Math.max(0, fovPunch - dt * 9.5)
+          camera.fov = 50 - fovPunch
+          camera.updateProjectionMatrix()
+        } else if (camera.fov !== 50) {
+          camera.fov = 50
+          camera.updateProjectionMatrix()
+        }
         camera.lookAt(
           localPlayer.x - Math.sin(camYaw) * 2.8,
           2.45,
@@ -1604,99 +1953,187 @@ export function SnowArena() {
         )
       }
 
-      // Remote Online Players
+      // Remote Online Players (with local knockdown visuals!)
       for (const rp of remotePlayers.values()) {
-        const ddx = rp.tx - rp.x
-        const ddz = rp.tz - rp.z
-        const spd = Math.hypot(ddx, ddz) / Math.max(0.016, dt)
-        rp.x += ddx * Math.min(1, dt * 10)
-        rp.z += ddz * Math.min(1, dt * 10)
-        rp.y += (rp.ty - rp.y) * Math.min(1, dt * 10)
-        rp.rot = lerpAngle(rp.rot, rp.trot, Math.min(1, dt * 10))
-        rp.stepDist += Math.hypot(ddx, ddz)
-        if (rp.stepDist > 0.55) {
-          rp.stepDist = 0
-          trail.stamp(rp.x, rp.z, 0.42, 0.5)
+        if (stepKnockbackMotion(rp, dt, false)) {
+          rp.tx = rp.x
+          rp.tz = rp.z
+        } else {
+          const ddx = rp.tx - rp.x
+          const ddz = rp.tz - rp.z
+          const spd = Math.hypot(ddx, ddz) / Math.max(0.016, dt)
+          rp.x += ddx * Math.min(1, dt * 10)
+          rp.z += ddz * Math.min(1, dt * 10)
+          rp.y += (rp.ty - rp.y) * Math.min(1, dt * 10)
+          rp.rot = lerpAngle(rp.rot, rp.trot, Math.min(1, dt * 10))
+          rp.tiltX = Math.min(0.14, (spd / 12) * 0.14)
+          rp.stepDist += Math.hypot(ddx, ddz)
+          if (rp.stepDist > 0.55) {
+            rp.stepDist = 0
+            trail.stamp(rp.x, rp.z, 0.42, 0.5)
+          }
+          rp.char.root.position.set(rp.x, rp.y, rp.z)
+          rp.char.root.rotation.y = rp.rot
+          rp.char.playAnim(spd > 0.45 ? (spd > 9 ? 'sprint' : 'walk') : 'idle')
+          rp.char.update(dt)
+          stepPhysicsVisuals(rp, dt)
         }
-        rp.char.root.position.set(rp.x, rp.y, rp.z)
-        rp.char.root.rotation.y = rp.spinTimer > 0 ? rp.rot + rp.spinTimer * 12 : rp.rot
-        if (rp.spinTimer > 0) rp.spinTimer = Math.max(0, rp.spinTimer - dt)
-        rp.char.playAnim(spd > 0.45 ? (spd > 9 ? 'sprint' : 'walk') : 'idle')
-        rp.char.update(dt)
         if (rp.emoteTimer > 0) {
           rp.emoteTimer -= dt
           if (rp.emoteTimer <= 0) rp.char.setLabel(rp.name, '')
         }
       }
 
-      // Autonomous AI Winter Kids
+      // Autonomous AI Winter Kids (full ragdoll-style physics when knocked down!)
       for (const ai of aiKids) {
-        ai.nextThink -= dt
-        if (ai.nextThink <= 0) {
-          ai.nextThink = rand(1.6, 3.8)
-          const cand = resolveWithProps(rand(-22, 22), rand(-22, 22), 0.7)
-          ai.targetX = cand.x
-          ai.targetZ = cand.z
-        }
-        const dx = ai.targetX - ai.x
-        const dz = ai.targetZ - ai.z
-        const dist = Math.hypot(dx, dz)
-        let aiSpd = 0
-        if (dist > 1.2) {
-          aiSpd = isOnPond(ai.x, ai.z) ? 5.9 : 4.5
-          const next = resolveWithProps(ai.x + (dx / dist) * aiSpd * dt, ai.z + (dz / dist) * aiSpd * dt, 0.6)
-          ai.x = next.x
-          ai.z = next.z
-          ai.rot = lerpAngle(ai.rot, Math.atan2(dx, dz), Math.min(1, dt * 8))
-          ai.stepDist += aiSpd * dt
-          if (ai.stepDist > 0.72) {
-            ai.stepDist = 0
-            trail.stamp(ai.x, ai.z, 0.4, 0.42)
+        if (!stepKnockbackMotion(ai, dt, false)) {
+          ai.nextThink -= dt
+          if (ai.nextThink <= 0) {
+            ai.nextThink = rand(1.6, 3.8)
+            const cand = resolveWithProps(rand(-22, 22), rand(-22, 22), 0.7)
+            ai.targetX = cand.x
+            ai.targetZ = cand.z
           }
-        }
-        ai.char.root.position.set(ai.x, ai.y, ai.z)
-        if (ai.spinTimer > 0) {
-          ai.spinTimer = Math.max(0, ai.spinTimer - dt)
-          ai.char.root.rotation.y = ai.rot + ai.spinTimer * 12
-        } else {
+          const dx = ai.targetX - ai.x
+          const dz = ai.targetZ - ai.z
+          const dist = Math.hypot(dx, dz)
+          let aiSpd = 0
+          if (dist > 1.2) {
+            aiSpd = isOnPond(ai.x, ai.z) ? 5.9 : 4.5
+            const next = resolveWithProps(ai.x + (dx / dist) * aiSpd * dt, ai.z + (dz / dist) * aiSpd * dt, 0.6)
+            ai.x = next.x
+            ai.z = next.z
+            ai.rot = lerpAngle(ai.rot, Math.atan2(dx, dz), Math.min(1, dt * 8))
+            ai.tiltX = 0.08
+            ai.stepDist += aiSpd * dt
+            if (ai.stepDist > 0.72) {
+              ai.stepDist = 0
+              trail.stamp(ai.x, ai.z, 0.4, 0.42)
+            }
+          } else {
+            ai.tiltX = 0
+          }
+          ai.char.root.position.set(ai.x, ai.y, ai.z)
           ai.char.root.rotation.y = ai.rot
-        }
-        if (ai.hitTimer > 0) {
-          ai.hitTimer = Math.max(0, ai.hitTimer - dt)
-        } else {
-          ai.char.playAnim(aiSpd > 0.4 ? 'walk' : 'idle')
-        }
-        ai.char.update(dt)
+          if (ai.hitTimer > 0) {
+            ai.hitTimer = Math.max(0, ai.hitTimer - dt)
+          } else {
+            ai.char.playAnim(aiSpd > 0.4 ? 'walk' : 'idle')
+          }
+          ai.char.update(dt)
+          stepPhysicsVisuals(ai, dt)
 
-        ai.nextThrow -= dt
-        if (ai.nextThrow <= 0 && localPlayer) {
-          ai.nextThrow = rand(2.9, 6.2)
-          const pool = [localPlayer, ...aiKids.filter((k) => k.id !== ai.id)]
-          const tgt = pick(pool)
-          const td = Math.hypot(tgt.x - ai.x, tgt.z - ai.z)
-          if (td < 18 && td > 2.8) {
-            const ft = Math.max(0.4, td / 15)
-            const ux = (tgt.x - ai.x) / td
-            const uz = (tgt.z - ai.z) / td
-            ai.char.playAnim('interact-right', { loop: false, speed: 1.4 })
-            spawnProjectile({
-              ownerId: ai.id, isLocal: false,
-              x: ai.x, y: 1.2, z: ai.z,
-              vx: ux * (td / ft) + rand(-0.7, 0.7),
-              vy: (0.7 - 1.2 + 0.5 * 20 * ft * ft) / ft,
-              vz: uz * (td / ft) + rand(-0.7, 0.7),
-              radius: 0.2, mega: false,
-            })
-            if (Math.random() < 0.22) {
-              const em = pick(EMOTES)
-              ai.char.setLabel(ai.name, em.emoji)
-              ai.emoteTimer = 2.0
+          ai.nextThrow -= dt
+          if (ai.nextThrow <= 0 && localPlayer) {
+            ai.nextThrow = rand(2.9, 6.2)
+            const pool = [localPlayer, ...aiKids.filter((k) => k.id !== ai.id)]
+            const tgt = pick(pool)
+            const td = Math.hypot(tgt.x - ai.x, tgt.z - ai.z)
+            if (td < 18 && td > 2.8) {
+              const ft = Math.max(0.4, td / 15)
+              const ux = (tgt.x - ai.x) / td
+              const uz = (tgt.z - ai.z) / td
+              ai.char.playAnim('interact-right', { loop: false, speed: 1.4 })
+              spawnProjectile({
+                ownerId: ai.id, isLocal: false,
+                x: ai.x, y: 1.2, z: ai.z,
+                vx: ux * (td / ft) + rand(-0.7, 0.7),
+                vy: (0.7 - 1.2 + 0.5 * 20 * ft * ft) / ft,
+                vz: uz * (td / ft) + rand(-0.7, 0.7),
+                radius: 0.2, mega: false,
+              })
+              if (Math.random() < 0.22) {
+                const em = pick(EMOTES)
+                ai.char.setLabel(ai.name, em.emoji)
+                ai.emoteTimer = 2.0
+              }
             }
           }
         }
         if (ai.emoteTimer > 0) {
           ai.emoteTimer -= dt
           if (ai.emoteTimer <= 0) ai.char.setLabel(ai.name, '')
+        }
+      }
+
+      // Entity-to-Entity Soft Separation + Domino Chain Bowling!
+      const allActors = [...(localPlayer ? [localPlayer] : []), ...remotePlayers.values(), ...aiKids]
+      for (let i = 0; i < allActors.length; i++) {
+        const a = allActors[i]
+        for (let j = i + 1; j < allActors.length; j++) {
+          const b = allActors[j]
+          const dx = b.x - a.x
+          const dz = b.z - a.z
+          const d = Math.hypot(dx, dz)
+          if (d < 0.92 && d > 0.0001 && Math.abs(a.y - b.y) < 1.25) {
+            const nx = dx / d
+            const nz = dz / d
+            const spdA = Math.hypot(a.vx, a.vz)
+            const spdB = Math.hypot(b.vx, b.vz)
+
+            // Domino knockdown when a flying/sliding player rams a standing player!
+            if ((a.knockState === 'airborne' || a.knockState === 'sliding') && spdA > 4.4 && b.knockState === 'none' && !a.dominoHitSet?.has(b.id)) {
+              a.dominoHitSet?.add(b.id)
+              const byMe = a.dominoOwner === localIdRef.current
+              applyKnockback(b, nx, nz, Math.max(7.8, spdA * 0.8), 4.4, {
+                isMega: false, isDomino: true, ownerId: a.dominoOwner, isLocalShooter: byMe, sync: byMe,
+              })
+              if (byMe) {
+                const pts = (elapsed < feverEndAt ? 2 : 1) * 2
+                localScore += pts
+                setScore(localScore)
+                rebuildLeaderboard()
+                spawnPopup(b.x, b.y + 2.5, b.z, `多米诺击倒 +${pts}!`, '#ffde59')
+              }
+            } else if ((b.knockState === 'airborne' || b.knockState === 'sliding') && spdB > 4.4 && a.knockState === 'none' && !b.dominoHitSet?.has(a.id)) {
+              b.dominoHitSet?.add(a.id)
+              const byMe = b.dominoOwner === localIdRef.current
+              applyKnockback(a, -nx, -nz, Math.max(7.8, spdB * 0.8), 4.4, {
+                isMega: false, isDomino: true, ownerId: b.dominoOwner, isLocalShooter: byMe, sync: byMe,
+              })
+              if (byMe) {
+                const pts = (elapsed < feverEndAt ? 2 : 1) * 2
+                localScore += pts
+                setScore(localScore)
+                rebuildLeaderboard()
+                spawnPopup(a.x, a.y + 2.5, a.z, `多米诺击倒 +${pts}!`, '#ffde59')
+              }
+            } else {
+              // Gentle elastic separation so characters never ghost inside each other
+              const overlap = (0.92 - d) * 0.5
+              const pa = resolveWithProps(a.x - nx * overlap, a.z - nz * overlap, 0.52)
+              const pb = resolveWithProps(b.x + nx * overlap, b.z + nz * overlap, 0.52)
+              a.x = pa.x; a.z = pa.z
+              b.x = pb.x; b.z = pb.z
+            }
+          }
+        }
+      }
+
+      // Holiday Train Physical Collision Knockback!
+      if (train) {
+        const cars = [train.loco, train.tender, train.wagon]
+        for (const actor of allActors) {
+          if (actor.trainCooldown > 0 || actor.y > 1.35) continue
+          for (const car of cars) {
+            const dx = actor.x - car.position.x
+            const dz = actor.z - car.position.z
+            const dist = Math.hypot(dx, dz)
+            if (dist < 1.24) {
+              actor.trainCooldown = 1.6
+              const outLen = Math.hypot(actor.x, actor.z) || 1
+              const ox = actor.x / outLen
+              const oz = actor.z / outLen
+              applyKnockback(actor, ox, oz, 12.8, 6.0, {
+                isMega: true, isTrain: true, sync: actor === localPlayer,
+              })
+              if (actor === localPlayer) {
+                spawnPopup(actor.x, 2.2, actor.z, '🚂 撞飞啦!', '#ffb35c')
+                showToast('🚂 哎呀！被圣诞小火车撞飞啦！', 2000)
+              }
+              break
+            }
+          }
         }
       }
 
@@ -1736,18 +2173,21 @@ export function SnowArena() {
             const dXZ = Math.hypot(p.x - tgt.x, p.z - tgt.z)
             if (dXZ < 0.85 + p.radius && p.y > tgt.y && p.y < tgt.y + 1.95) {
               hit = true
-              tgt.hitTimer = 0.7
-              tgt.spinTimer = p.mega ? 0.65 : 0.42
-              tgt.char.playAnim('die', { loop: false, speed: 2.2 })
-
-              // Playful knockback impulse!
               const kLen = Math.hypot(p.vx, p.vz) || 1
-              const kb = p.mega ? 1.15 : 0.48
-              const pushed = resolveWithProps(tgt.x + (p.vx / kLen) * kb, tgt.z + (p.vz / kLen) * kb, 0.55)
-              tgt.x = pushed.x
-              tgt.z = pushed.z
+              const ux = p.vx / kLen
+              const uz = p.vz / kLen
+              const isKnock = p.mega || tgt.stumbleTimer > 0
+              const strength = p.mega ? 13.8 : tgt.stumbleTimer > 0 ? 10.6 : 7.2
+              const liftY = p.mega ? 5.9 : tgt.stumbleTimer > 0 ? 4.6 : 3.0
 
-              spawnBurst(p.x, p.y, p.z, p.mega ? 26 : 14, p.mega ? 6.4 : 4.5, p.mega ? 'gold' : 'snow')
+              applyKnockback(tgt, ux, uz, strength, liftY, {
+                isMega: p.mega,
+                isDomino: false,
+                ownerId: p.ownerId,
+                isLocalShooter: p.isLocal,
+                sync: p.isLocal,
+              })
+
               if (p.isLocal) {
                 const nowMs = performance.now()
                 localCombo = nowMs - lastHitAt < 4500 ? localCombo + 1 : 1
@@ -1757,28 +2197,24 @@ export function SnowArena() {
                 localScore += pts
                 setScore(localScore)
                 setCombo(localCombo)
-                shakeIntensity = Math.min(0.65, shakeIntensity + (p.mega ? 0.45 : 0.2))
-                snowAudio.playHit(p.mega, localCombo)
                 if (localCombo === 3) snowAudio.playVictory()
                 rebuildLeaderboard()
                 const popText = p.mega
-                  ? `暴击 +${pts}!`
+                  ? `击飞暴击 +${pts}!`
+                  : isKnock
+                  ? `击倒 +${pts}!`
                   : localCombo >= 3
                   ? `连击 ×${localCombo} +${pts}`
                   : feverMul > 1
                   ? `狂热 +${pts}!`
                   : `+${pts}`
-                spawnPopup(tgt.x, tgt.y + 2.35, tgt.z, popText, p.mega ? '#ffaa55' : feverMul > 1 ? '#ffe47a' : '#8ee6ff')
+                spawnPopup(tgt.x, tgt.y + 2.35, tgt.z, popText, p.mega ? '#ffaa55' : isKnock ? '#ffde59' : feverMul > 1 ? '#ffe47a' : '#8ee6ff')
               } else {
                 // Balanced AI scoring (~20% chance on hit so leaderboard stays fun & competitive!)
                 const aiShooter = aiKids.find((k) => k.id === p.ownerId)
                 if (aiShooter && Math.random() < 0.2) {
                   aiShooter.score = (aiShooter.score || 0) + 1
                   rebuildLeaderboard()
-                }
-                if (localPlayer && tgt.id === localPlayer.id) {
-                  shakeIntensity = Math.min(0.45, shakeIntensity + 0.25)
-                  snowAudio.playHit(false, 1)
                 }
               }
               break
@@ -1790,8 +2226,13 @@ export function SnowArena() {
           for (const { data, obj } of snowmen.values()) {
             if (Math.hypot(p.x - data.x, p.z - data.z) < (data.scale ?? 1) * 0.95 + p.radius && p.y < 2.8) {
               hit = true
-              obj.wobble = 0.72
-              spawnBurst(p.x, p.y, p.z, 12, 3.6)
+              const kLen = Math.hypot(p.vx, p.vz) || 1
+              obj.wobbleVel = (obj.wobbleVel || 0) + (p.mega ? 9.5 : 5.4)
+              obj.hitDirX = p.vx / kLen
+              obj.hitDirZ = p.vz / kLen
+              spawnImpactCone(p.x, p.y, p.z, obj.hitDirX, obj.hitDirZ, p.mega ? 16 : 10, 5.2)
+              spawnShockwave(p.x, p.y, p.z, '#e8f6ff', 1.8, false)
+              snowAudio.playBodyLand(p.mega)
               break
             }
           }
@@ -1834,13 +2275,35 @@ export function SnowArena() {
         setFloatingPopups(projected)
       }
 
-      // Snowman wobble spring physics
+      // Damped harmonic spring physics for snowmen wobble!
       for (const { obj } of snowmen.values()) {
-        if (obj.wobble > 0.01) {
-          obj.wobble = Math.max(0, obj.wobble - dt * 1.4)
-          obj.tiltGroup.rotation.z = Math.sin(elapsed * 26) * obj.wobble * 0.24
+        obj.wobbleAngle = obj.wobbleAngle || 0
+        obj.wobbleVel = obj.wobbleVel || 0
+        if (Math.abs(obj.wobbleAngle) > 0.002 || Math.abs(obj.wobbleVel) > 0.01) {
+          const acc = -95 * obj.wobbleAngle - 6.2 * obj.wobbleVel
+          obj.wobbleVel += acc * dt
+          obj.wobbleAngle += obj.wobbleVel * dt
+          obj.tiltGroup.rotation.z = -obj.wobbleAngle * (obj.hitDirX ?? 1) * 0.95
+          obj.tiltGroup.rotation.x = obj.wobbleAngle * (obj.hitDirZ ?? 0) * 0.95
         } else {
           obj.tiltGroup.rotation.z = 0
+          obj.tiltGroup.rotation.x = 0
+        }
+      }
+
+      // Expanding impact shockwave rings
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i]
+        sw.age += dt
+        const t = Math.min(1, sw.age / sw.dur)
+        const ease = 1 - Math.pow(1 - t, 3)
+        sw.mesh.scale.setScalar(0.35 + ease * sw.maxScale)
+        if (!sw.flat) sw.mesh.lookAt(camera.position)
+        sw.mat.opacity = (1 - t) * 0.88
+        if (sw.age >= sw.dur) {
+          scene.remove(sw.mesh)
+          sw.mat.dispose()
+          shockwaves.splice(i, 1)
         }
       }
 
@@ -1912,6 +2375,8 @@ export function SnowArena() {
       ropeMat.dispose()
       ballGeo.dispose()
       ballMat.dispose()
+      shockGeo.dispose()
+      shockwaves.forEach((sw) => { scene.remove(sw.mesh); sw.mat.dispose() })
       megaBallMat.dispose()
       rapidBallMat.dispose()
       tripleBallMat.dispose()
@@ -1951,6 +2416,18 @@ export function SnowArena() {
     <div className="snow-arena-root">
       <audio ref={bgmRef} src={`${import.meta.env.BASE_URL}audio/silent-night-music-box.mp3`} loop preload="none" />
       <div ref={mountRef} className="snow-arena-canvas" />
+      <div
+        ref={hitFlashRef}
+        aria-hidden="true"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          pointerEvents: 'none',
+          opacity: 0,
+          zIndex: 18,
+          transition: 'opacity 0.05s linear',
+        }}
+      />
       <SnowHud
         profile={profile}
         charOptions={CHAR_OPTIONS}
