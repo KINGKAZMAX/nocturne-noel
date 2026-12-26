@@ -53,8 +53,20 @@ function sanitizeRoomName(raw) {
 }
 
 function getInviteUrl(room) {
-  const base = typeof window !== 'undefined' ? window.location.href.split('#')[0] : ''
-  return `${base}#room=${encodeURIComponent(room)}`
+  if (typeof window === 'undefined') return ''
+  const url = new URL(window.location.href)
+  const keepWs = url.searchParams.get('ws')
+  url.search = ''
+  if (keepWs && /^wss?:\/\//i.test(keepWs)) url.searchParams.set('ws', keepWs)
+  url.hash = `room=${encodeURIComponent(room)}`
+  return url.toString()
+}
+
+function makePrivateRoomCode() {
+  const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'
+  let out = 'snow-'
+  for (let i = 0; i < 6; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)]
+  return out
 }
 
 function clampRadarPoint(dx, dz, scale, maxR = 41) {
@@ -242,11 +254,18 @@ export function SnowHud({
     return () => { cancelled = true }
   }, [modal, activeRoom])
 
-  const onlineStatusDot = onlineMode === 'webrtc' || rtcCount > 0
+  const onlineStatusDot = onlineMode === 'ws'
+    ? 'is-ws'
+    : onlineMode === 'webrtc' || rtcCount > 0
     ? 'is-rtc'
     : onlineMode === 'solo'
     ? 'is-solo'
     : ''
+  const onlineModeLabel = onlineMode === 'ws'
+    ? `云端直连 · ${onlineCount} 人在线`
+    : onlineMode === 'webrtc' || rtcCount > 0
+    ? `P2P 跨端 · ${onlineCount} 人在线`
+    : `同机/等待好友 · ${onlineCount} 人`
 
   const boardList = useMemo(() => (Array.isArray(leaderboard) ? leaderboard : []), [leaderboard])
   const topBoard = useMemo(() => boardList.slice(0, 5), [boardList])
@@ -445,7 +464,7 @@ export function SnowHud({
           className="acnh-bubble acnh-stats"
           aria-label={`在线 ${onlineCount} 人，AI ${aiCount} 位，雪人 ${snowmanCount} 个，得分 ${score}，生命 ${Math.ceil(clampedHp)}/${safeMaxHp}`}
         >
-          <span className="acnh-stat" title={`在线 ${onlineCount} 人 · AI ${aiCount} 位`}>
+          <span className="acnh-stat" title={`${onlineModeLabel} · AI ${aiCount} 位`}>
             <span className={`acnh-dot ${onlineStatusDot}`} aria-hidden="true" />
             <Users className="acnh-users-icon" size={13} strokeWidth={2.6} aria-hidden="true" />
             <span className="snow-num">{onlineCount}</span>
@@ -1083,6 +1102,37 @@ export function SnowHud({
               </h3>
               <button type="button" className="acnh-close" aria-label="关闭" onClick={() => setModal(null)}>
                 <X size={16} strokeWidth={2.8} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="acnh-net-badge" role="status">
+              <span className={`acnh-dot ${onlineStatusDot}`} aria-hidden="true" />
+              <span>{onlineModeLabel}</span>
+            </div>
+
+            <div className="acnh-room-presets">
+              <button
+                type="button"
+                className={`acnh-preset-chip ${activeRoom === 'snow-plaza-public' ? 'is-active' : ''}`}
+                onClick={() => {
+                  setRoomInput('snow-plaza-public')
+                  setRoomError('')
+                  onSwitchRoom?.('snow-plaza-public')
+                }}
+              >
+                🎄 公开大厅
+              </button>
+              <button
+                type="button"
+                className="acnh-preset-chip"
+                onClick={() => {
+                  const code = makePrivateRoomCode()
+                  setRoomInput(code)
+                  setRoomError('')
+                  onSwitchRoom?.(code)
+                }}
+              >
+                🎲 新建私房
               </button>
             </div>
 

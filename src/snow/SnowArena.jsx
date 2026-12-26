@@ -1144,8 +1144,10 @@ export function SnowArena() {
       },
       onPeerJoinSync: () => {
         const built = []
-        for (const { data } of snowmen.values()) {
-          if (!String(data.id).startsWith('seed-sm-')) built.push(data)
+        for (const sm of snowmen.values()) {
+          if (!String(sm.data.id).startsWith('seed-sm-')) {
+            built.push({ ...sm.data, hp: sm.hp })
+          }
         }
         if (built.length > 0) net.sendEvent({ type: 'sync-snowmen', list: built })
       },
@@ -1179,6 +1181,11 @@ export function SnowArena() {
           rp.hp = st.hp
           rp.char.setHp(rp.hp, MAX_HP)
         }
+        if (typeof st.weaponId === 'string' && st.weaponId !== (rp.weaponId || '')) {
+          rp.weaponId = st.weaponId
+          const wType = st.weaponId ? (WEAPON_TYPES.find((w) => w.id === st.weaponId) || null) : null
+          rp.char.setWeaponVisual?.(wType)
+        }
         if (st.name && st.name !== rp.name) { rp.name = st.name; rp.char.setLabel(rp.name) }
       },
       onEvent: (evt) => {
@@ -1202,7 +1209,7 @@ export function SnowArena() {
           spawnBurst(evt.data.x, 1.6, evt.data.z, 22, 5.4, 'gold')
           snowAudio.playVictory()
         } else if (evt.type === 'sync-snowmen' && Array.isArray(evt.list)) {
-          evt.list.forEach((s) => { if (s?.id) addSnowman(s) })
+          evt.list.forEach((s) => { if (s?.id && !snowmen.has(s.id)) addSnowman(s) })
         } else if (evt.type === 'knock') {
           const allTargets = [...aiKids, ...Array.from(remotePlayers.values()), ...(localPlayer ? [localPlayer] : [])]
           const tgt = allTargets.find((c) => c.id === evt.targetId)
@@ -1227,6 +1234,12 @@ export function SnowArena() {
           sm.hpUi.draw(sm.hp, sm.maxHp, sm.isMine); sm.hpUi.sp.visible = sm.hp < sm.maxHp
           sm.obj.wobbleVel = (sm.obj.wobbleVel || 0) + 5.2
           spawnBurst(sm.data.x, 1.4, sm.data.z, 10, 3.6, 'mint')
+        } else if (evt.type === 'sm-damage' && snowmen.has(evt.id)) {
+          const sm = snowmen.get(evt.id)
+          if (typeof evt.hp === 'number') sm.hp = Math.max(0, Math.min(sm.maxHp, evt.hp))
+          sm.hpUi.draw(sm.hp, sm.maxHp, sm.isMine); sm.hpUi.sp.visible = sm.hp < sm.maxHp
+          sm.obj.wobbleVel = (sm.obj.wobbleVel || 0) + 4.4
+          spawnBurst(sm.data.x, 1.35, sm.data.z, 7, 3.2, 'snow')
         } else if (evt.type === 'sm-destroy' && snowmen.has(evt.id)) {
           const sm = snowmen.get(evt.id)
           spawnBurst(sm.data.x, 1.5, sm.data.z, 26, 6.2, 'snow')
@@ -2368,6 +2381,7 @@ export function SnowArena() {
           score: localScore, hp: Math.round(localPlayer.hp),
           disguised: Boolean(localPlayer.disguised),
           decos: activeDecosRef.current,
+          weaponId: localPlayer.weapon?.type?.id || '',
         })
 
         // Smooth Follow Camera + Wheel Zoom + Shake + FOV Punch
@@ -2673,6 +2687,8 @@ export function SnowArena() {
                     spawnPopup(data.x, 2.4, data.z, '💥 摧毁雪人 +4!', '#ef6d66')
                     net.sendEvent({ type: 'sm-destroy', id: smId })
                   }
+                } else if (p.isLocal) {
+                  net.sendEvent({ type: 'sm-damage', id: smId, hp: sm.hp })
                 }
               }
               if (p.aoe > 0) explode = true
