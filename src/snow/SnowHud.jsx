@@ -23,10 +23,26 @@ import { EMOTES } from './constants'
 
 const BUILD_STEPS = [
   null,
-  { tag: '1/3', label: '放下底座', tip: '移动滚大底部雪球，点击「放下底座」' },
-  { tag: '2/3', label: '放下中球', tip: '滚出中层雪球，点击叠到雪球上' },
-  { tag: '3/3', label: '完成雪人', tip: '放上雪人头，戴好围巾和帽子！' },
+  { tag: '1/3', label: '放下底座', tip: '移动滚大底座，按 B 放下' },
+  { tag: '2/3', label: '放下中球', tip: '滚出中球，按 B 叠到雪球上' },
+  { tag: '3/3', label: '完成雪人', tip: '放上雪人头，按 B 完成！' },
 ]
+
+function isBuildStepToast(msg) {
+  return /(滚大雪球|堆雪人|放下底座|底座完成|中段雪球|叠上去|最后一步.*雪人|召唤可爱大雪人)/.test(msg || '')
+}
+
+function formatPopupCoord(val) {
+  if (typeof val === 'number' && Number.isFinite(val)) return `${val}px`
+  if (typeof val === 'string' && val.trim()) return val
+  return '50%'
+}
+
+function formatPowerupRem(rem) {
+  if (!Number.isFinite(rem)) return ''
+  const clamped = Math.max(0, rem)
+  return clamped < 10 ? `${clamped.toFixed(1)}s` : `${Math.ceil(clamped)}s`
+}
 
 function sanitizeRoomName(raw) {
   return String(raw || '')
@@ -38,11 +54,6 @@ function sanitizeRoomName(raw) {
 function getInviteUrl(room) {
   const base = typeof window !== 'undefined' ? window.location.href.split('#')[0] : ''
   return `${base}#room=${encodeURIComponent(room)}`
-}
-
-function getIsMobile() {
-  if (typeof window === 'undefined' || !window.matchMedia) return false
-  return window.matchMedia('(max-width: 780px)').matches
 }
 
 export function SnowHud({
@@ -57,6 +68,13 @@ export function SnowHud({
   score = 0,
   combo = 0,
   leaderboard = [],
+  myRank,
+  dayMode = 'night',
+  onToggleDayMode,
+  activePowerup = null,
+  feverTime = false,
+  floatingPopups = [],
+  onOpenTreeWish,
   muted = false,
   onToggleMute,
   musicPlaying = false,
@@ -78,7 +96,7 @@ export function SnowHud({
   knobRef,
 }) {
   const [modal, setModal] = useState(null) // null | 'profile' | 'invite'
-  const [lbOpen, setLbOpen] = useState(() => !getIsMobile())
+  const [lbOpen, setLbOpen] = useState(false)
   const [draftName, setDraftName] = useState(profile?.name || '')
   const [roomInput, setRoomInput] = useState(roomName)
   const [roomError, setRoomError] = useState('')
@@ -95,6 +113,8 @@ export function SnowHud({
   const activeCharIdx = profile?.charIdx ?? profile?.paletteIdx ?? 0
   const activeChar = charOptions[activeCharIdx] || charOptions[0] || null
   const isTreeMode = viewMode === 'tree'
+  const isDay = dayMode === 'day'
+  const dayModeAttr = isDay ? 'day' : 'night'
   const onlineCount = onlineInfo?.count ?? 1
   const rtcCount = onlineInfo?.rtcCount ?? 0
   const onlineMode = onlineInfo?.mode || 'local-ready'
@@ -187,8 +207,24 @@ export function SnowHud({
     }
   }, [onlineMode, rtcCount, onlineCount])
 
-  const topBoard = useMemo(() => (Array.isArray(leaderboard) ? leaderboard.slice(0, 5) : []), [leaderboard])
+  const boardList = useMemo(() => (Array.isArray(leaderboard) ? leaderboard : []), [leaderboard])
+  const topBoard = useMemo(() => boardList.slice(0, 5), [boardList])
+  const selfIdx = useMemo(() => boardList.findIndex((entry) => entry?.isSelf), [boardList])
+  const resolvedMyRank = useMemo(() => {
+    if (Number.isFinite(myRank) && myRank > 0) return Math.round(myRank)
+    if (selfIdx >= 0) return selfIdx + 1
+    return null
+  }, [myRank, selfIdx])
+  const selfRankScore = selfIdx >= 0 ? (boardList[selfIdx]?.score ?? score) : score
+  const rankBadgeText = resolvedMyRank ? `#${resolvedMyRank}` : '#—'
   const buildInfo = BUILD_STEPS[buildStep] || null
+  const visibleToast = toast && !(buildInfo && isBuildStepToast(toast)) ? toast : ''
+  const powerupRemText = activePowerup ? formatPowerupRem(activePowerup.rem) : ''
+  const safePopups = useMemo(
+    () => (Array.isArray(floatingPopups) ? floatingPopups : []),
+    [floatingPopups],
+  )
+  const hasBannerContent = Boolean(feverTime || activePowerup || combo >= 2 || buildInfo || visibleToast)
 
   const commitName = (raw) => {
     const cleaned = raw.trim().slice(0, 12)
@@ -240,8 +276,31 @@ export function SnowHud({
 
   return (
     <>
+      {/* 3D Projected Floating Popups (Never blocks clicks) */}
+      {safePopups.length > 0 && (
+        <div className="snow-popups-layer" aria-hidden="true">
+          {safePopups.map((popup, idx) => {
+            const text = String(popup?.text ?? '')
+            const isCrit = /(暴击|连击|[x×][2-9]|!|！)/.test(text)
+            return (
+              <span
+                key={popup?.id ?? `${text}-${idx}`}
+                className={`snow-float-popup snow-num ${isCrit ? 'is-crit' : ''}`}
+                style={{
+                  left: formatPopupCoord(popup?.x),
+                  top: formatPopupCoord(popup?.y),
+                  '--popup-color': popup?.color || '#ffe47a',
+                }}
+              >
+                {text}
+              </span>
+            )
+          })}
+        </div>
+      )}
+
       {/* Top Bar */}
-      <header className="snow-hud-top">
+      <header className={`snow-hud-top ${isDay ? 'is-day-mode' : ''}`} data-day-mode={dayModeAttr}>
         <div className="snow-pill mode-switch" role="tablist" aria-label="场景切换">
           <button
             type="button"
@@ -250,7 +309,7 @@ export function SnowHud({
             aria-label="切换到雪地大雪仗"
             className={!isTreeMode ? 'active' : ''}
           >
-            <Snowflake size={14} strokeWidth={2.4} />
+            <Snowflake size={14} strokeWidth={2.4} aria-hidden="true" />
             <span>雪地大雪仗</span>
           </button>
           <button
@@ -261,7 +320,7 @@ export function SnowHud({
             className={`tree-tab ${isTreeMode ? 'active' : ''}`}
             onClick={onSwitchToTree}
           >
-            <TreePine size={14} strokeWidth={2.3} />
+            <TreePine size={14} strokeWidth={2.3} aria-hidden="true" />
             <span>极光圣诞树</span>
           </button>
         </div>
@@ -297,6 +356,29 @@ export function SnowHud({
         </div>
 
         <div className="snow-actions-top">
+          {typeof onOpenTreeWish === 'function' && (
+            <button
+              type="button"
+              className="snow-pill snow-icon-btn snow-wish-btn"
+              aria-label="打开圣诞树许愿"
+              onClick={onOpenTreeWish}
+            >
+              <Sparkles size={14} strokeWidth={2.4} aria-hidden="true" />
+              <span className="lbl-hide">许愿</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            className={`snow-pill snow-icon-btn snow-day-btn ${isDay ? 'is-day' : 'is-night'}`}
+            aria-label={isDay ? '切换为暖夜雪场天色' : '切换为雪晨日光天色'}
+            aria-pressed={isDay}
+            onClick={() => onToggleDayMode?.()}
+          >
+            <span className="snow-day-emoji" aria-hidden="true">{isDay ? '☀️' : '🌙'}</span>
+            <span className="lbl-hide">{isDay ? '雪晨' : '暖夜'}</span>
+          </button>
+
           <button
             type="button"
             className="snow-pill snow-icon-btn"
@@ -347,18 +429,22 @@ export function SnowHud({
         </div>
       </header>
 
-      {/* Mini Leaderboard Card */}
-      <aside className="snow-lb-wrap" aria-label="雪场排行榜">
+      {/* Mini Leaderboard Card (Collapsed by default to free viewport) */}
+      <aside
+        className={`snow-lb-wrap ${isDay ? 'is-day-mode' : ''}`}
+        data-day-mode={dayModeAttr}
+        aria-label="雪场排行榜"
+      >
         {!lbOpen ? (
           <button
             type="button"
             className="snow-pill snow-lb-toggle"
-            aria-label="展开雪场排行榜"
+            aria-label={resolvedMyRank ? `展开雪场排行榜，我的当前排名第 ${resolvedMyRank} 名` : '展开雪场排行榜'}
             aria-expanded={false}
             onClick={() => setLbOpen(true)}
           >
-            <Trophy size={13} strokeWidth={2.4} aria-hidden="true" />
-            <span>排行</span>
+            <span aria-hidden="true">🏆</span>
+            <span className="snow-num">{rankBadgeText}</span>
           </button>
         ) : (
           <div className="snow-pill snow-lb-card">
@@ -406,13 +492,52 @@ export function SnowHud({
             ) : (
               <div className="snow-lb-empty">雪仗即将开打！</div>
             )}
+
+            <div className="snow-lb-my-rank" aria-label={`我的排名：${rankBadgeText}，得分 ${selfRankScore}`}>
+              <span className="snow-lb-my-rank-label">
+                我的排名：<strong className="snow-lb-my-rank-val snow-num">{rankBadgeText}</strong>
+              </span>
+              <span className="snow-lb-my-rank-score snow-num">{selfRankScore}</span>
+            </div>
           </div>
         )}
       </aside>
 
-      {/* Center Floating Banners: Combo · Build Step · Toast */}
-      {(combo >= 2 || buildInfo || toast) && (
-        <div className="snow-banner-stack" aria-live="polite">
+      {/* Center Floating Banners: Fever · Powerup · Combo · Build Step · Toast */}
+      {hasBannerContent && (
+        <div
+          className={`snow-banner-stack ${isDay ? 'is-day-mode' : ''}`}
+          data-day-mode={dayModeAttr}
+          aria-live="polite"
+        >
+          {feverTime && (
+            <div
+              className="snow-fever-banner"
+              role="status"
+              aria-label="金星狂热进行中，得分双倍"
+            >
+              <span className="snow-fever-text">✨ 金星狂热 · 得分 x2！</span>
+            </div>
+          )}
+
+          {activePowerup && (
+            <div
+              className="snow-pill snow-powerup-pill"
+              role="status"
+              aria-label={`当前道具 ${activePowerup.label || '增益效果'}${powerupRemText ? `，剩余 ${powerupRemText}` : ''}`}
+              style={{ '--pu-color': activePowerup.color || '#52f0ba' }}
+            >
+              <span className="snow-powerup-glow" aria-hidden="true" />
+              {activePowerup.emoji && (
+                <span className="snow-powerup-emoji" aria-hidden="true">{activePowerup.emoji}</span>
+              )}
+              <span className="snow-powerup-label">{activePowerup.label}</span>
+              {powerupRemText && (
+                <span className="snow-powerup-timer snow-num">{powerupRemText}</span>
+              )}
+            </div>
+          )}
+
           {combo >= 2 && (
             <div
               key={`combo-${combo}`}
@@ -435,13 +560,13 @@ export function SnowHud({
                   />
                 ))}
               </span>
-              <span>{buildInfo.tag} · {buildInfo.tip}</span>
+              <span className="snow-build-tip-text">{buildInfo.tag} · {buildInfo.tip}</span>
             </div>
           )}
 
-          {toast && (
-            <div key={toast} className="snow-pill snow-toast" role="status">
-              {toast}
+          {visibleToast && (
+            <div key={visibleToast} className="snow-pill snow-toast" role="status">
+              {visibleToast}
             </div>
           )}
         </div>
@@ -460,14 +585,25 @@ export function SnowHud({
       )}
 
       {/* Bottom HUD Bar */}
-      <div className="snow-hud-bottom">
+      <div className={`snow-hud-bottom ${isDay ? 'is-day-mode' : ''}`} data-day-mode={dayModeAttr}>
         {/* Desktop Keyboard Hints */}
-        <div className="snow-pill snow-key-hints" aria-label="键盘操作说明">
+        <div
+          className="snow-pill snow-key-hints"
+          aria-label="WASD 移动 · Shift 冲刺 · Space 跳跃 · 左键 蓄力扔球 · B 堆雪人 · Q/E 转视角 · V 换天色"
+        >
           <span className="snow-key-hint"><kbd className="snow-kbd">WASD</kbd>移动</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
+          <span className="snow-key-hint"><kbd className="snow-kbd">Shift</kbd>冲刺</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
           <span className="snow-key-hint"><kbd className="snow-kbd">Space</kbd>跳跃</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">长按左键</kbd>蓄力扔球</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">E</kbd>堆雪人</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">拖拽</kbd>视角</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
+          <span className="snow-key-hint"><kbd className="snow-kbd">左键</kbd>蓄力扔球</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
+          <span className="snow-key-hint"><kbd className="snow-kbd">B</kbd>堆雪人</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
+          <span className="snow-key-hint"><kbd className="snow-kbd">Q/E</kbd>转视角</span>
+          <span className="snow-key-sep" aria-hidden="true">·</span>
+          <span className="snow-key-hint"><kbd className="snow-kbd">V</kbd>换天色</span>
         </div>
 
         {/* Mobile Virtual Thumbstick */}

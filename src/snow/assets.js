@@ -45,6 +45,12 @@ export const HOLIDAY_FILES = [
   'cabin-doorway.glb',
   'cabin-window-large.glb',
   'cabin-roof-snow.glb',
+  'trainset-rail-detailed-bend.glb',
+  'cabin-corner.glb',
+  'cabin-roof-snow-corner.glb',
+  'wreath-decorated.glb',
+  'snowflake-a.glb',
+  'cabin-overhang-doorway.glb',
 ]
 
 const CHARACTER_ANIM_NAMES = [
@@ -93,6 +99,66 @@ export const DEFAULT_PROP_HEIGHTS = {
   'cabin-doorway': 2.8,
   'cabin-window-large': 2.8,
   'cabin-roof-snow': 4.1,
+  'trainset-rail-detailed-bend': 0.14,
+  'cabin-corner': 2.8,
+  'cabin-roof-snow-corner': 4.1,
+  'wreath-decorated': 1.0,
+  'snowflake-a': 0.95,
+  'cabin-overhang-doorway': 2.8,
+}
+
+// 1x1 transparent PNG used to short-circuit duplicate GLB colormap.png fetches
+const PLACEHOLDER_PNG =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+
+/** Create a soft feathered circular snowflake CanvasTexture (no hard square pixels). */
+export function createSoftSnowTexture(size = 64) {
+  const dim = Math.max(16, Math.round(Number(size) || 64))
+  const canvas = document.createElement('canvas')
+  canvas.width = dim
+  canvas.height = dim
+  const ctx = canvas.getContext('2d')
+  const half = dim / 2
+  ctx.clearRect(0, 0, dim, dim)
+  const g = ctx.createRadialGradient(half, half, 0, half, half, half)
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)')
+  g.addColorStop(0.28, 'rgba(248, 252, 255, 0.92)')
+  g.addColorStop(0.58, 'rgba(224, 240, 255, 0.45)')
+  g.addColorStop(0.82, 'rgba(205, 228, 255, 0.12)')
+  g.addColorStop(1.0, 'rgba(205, 228, 255, 0.0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, dim, dim)
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.minFilter = T.LinearFilter
+  tex.magFilter = T.LinearFilter
+  tex.needsUpdate = true
+  return tex
+}
+
+/** Create a soft warm golden glow CanvasTexture for lanterns, windows, and tree topper. */
+export function createWarmGlowTexture(size = 128) {
+  const dim = Math.max(16, Math.round(Number(size) || 128))
+  const canvas = document.createElement('canvas')
+  canvas.width = dim
+  canvas.height = dim
+  const ctx = canvas.getContext('2d')
+  const half = dim / 2
+  ctx.clearRect(0, 0, dim, dim)
+  const g = ctx.createRadialGradient(half, half, 0, half, half, half)
+  g.addColorStop(0.0, 'rgba(255, 252, 230, 1.0)')
+  g.addColorStop(0.18, 'rgba(255, 228, 150, 0.88)')
+  g.addColorStop(0.42, 'rgba(255, 196, 92, 0.42)')
+  g.addColorStop(0.72, 'rgba(255, 168, 60, 0.12)')
+  g.addColorStop(1.0, 'rgba(255, 150, 40, 0.0)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, dim, dim)
+  const tex = new T.CanvasTexture(canvas)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.minFilter = T.LinearFilter
+  tex.magFilter = T.LinearFilter
+  tex.needsUpdate = true
+  return tex
 }
 
 function stripExt(name) {
@@ -109,24 +175,77 @@ function configureColormapTexture(tex) {
   return tex
 }
 
-function applyModelSettings(root, fallbackTexture) {
+function isColormapMaterial(mat) {
+  if (!mat || !mat.map) return true
+  if (mat.name === 'colormap') return true
+  return /colormap/i.test(mat.map.name || '')
+}
+
+function applyModelSettings(
+  root,
+  fallbackTexture,
+  { sharedMat = null, isSnow = false, disposeReplaced = false } = {}
+) {
   if (!root) return
+  const replaced = disposeReplaced ? new Set() : null
+
   root.traverse((obj) => {
     if (!obj.isMesh) return
     obj.castShadow = true
     obj.receiveShadow = true
-    const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : []
-    for (const mat of mats) {
-      if (!mat) continue
-      if (mat.map) {
-        mat.map.colorSpace = T.SRGBColorSpace
-        mat.map.flipY = false
-      } else if (fallbackTexture) {
-        mat.map = fallbackTexture
-        mat.needsUpdate = true
+
+    if (isSnow && obj.geometry?.attributes?.position) {
+      obj.geometry.computeVertexNormals()
+    }
+
+    if (Array.isArray(obj.material)) {
+      let changed = false
+      const nextMats = obj.material.map((mat) => {
+        if (sharedMat && mat !== sharedMat && isColormapMaterial(mat)) {
+          changed = true
+          if (replaced && mat) replaced.add(mat)
+          return sharedMat
+        }
+        if (mat?.map) {
+          mat.map.colorSpace = T.SRGBColorSpace
+          mat.map.flipY = false
+        } else if (fallbackTexture && mat) {
+          mat.map = fallbackTexture
+          mat.needsUpdate = true
+        }
+        return mat
+      })
+      if (changed) obj.material = nextMats
+      return
+    }
+
+    const mat = obj.material
+    if (sharedMat) {
+      if (mat === sharedMat) return
+      if (isColormapMaterial(mat)) {
+        if (replaced && mat) replaced.add(mat)
+        obj.material = sharedMat
+        return
       }
     }
+    if (!mat) {
+      if (sharedMat) obj.material = sharedMat
+      return
+    }
+    if (mat.map) {
+      mat.map.colorSpace = T.SRGBColorSpace
+      mat.map.flipY = false
+    } else if (fallbackTexture) {
+      mat.map = fallbackTexture
+      mat.needsUpdate = true
+    }
   })
+
+  if (replaced) {
+    for (const oldMat of replaced) {
+      if (oldMat !== sharedMat) oldMat.dispose()
+    }
+  }
 }
 
 function measureObject(obj) {
@@ -149,7 +268,16 @@ function measureObject(obj) {
  * Reports loading progress from 0 to 100 via `onProgress`.
  */
 export async function loadSnowAssets(onProgress) {
-  const gltfLoader = new GLTFLoader()
+  T.Cache.enabled = true
+
+  // Intercept GLB-internal colormap.png references so each colormap is fetched once total
+  const gltfManager = new T.LoadingManager()
+  gltfManager.setURLModifier((url) => {
+    if (/colormap\.png(?:[?#].*)?$/i.test(url)) return PLACEHOLDER_PNG
+    return url
+  })
+
+  const gltfLoader = new GLTFLoader(gltfManager)
   const texLoader = new T.TextureLoader()
 
   const total = CHAR_FILES.length + HOLIDAY_FILES.length + 2
@@ -199,9 +327,30 @@ export async function loadSnowAssets(onProgress) {
     Promise.all(propPromises),
   ])
 
+  const charMat = new T.MeshStandardMaterial({
+    map: charTex,
+    roughness: 0.72,
+    metalness: 0.05,
+    side: T.DoubleSide,
+  })
+  const holidayMat = new T.MeshStandardMaterial({
+    map: holidayTex,
+    roughness: 0.86,
+    metalness: 0.04,
+    side: T.DoubleSide,
+  })
+  const snowMat = new T.MeshStandardMaterial({
+    map: holidayTex,
+    roughness: 0.94,
+    metalness: 0.02,
+    emissive: '#dbeafe',
+    emissiveIntensity: 0.08,
+    side: T.DoubleSide,
+  })
+
   const chars = charGltfs.map((gltf, i) => {
     if (!gltf?.scene) return null
-    applyModelSettings(gltf.scene, charTex)
+    applyModelSettings(gltf.scene, charTex, { sharedMat: charMat, disposeReplaced: true })
     const { size } = measureObject(gltf.scene)
     return {
       key: stripExt(CHAR_FILES[i]),
@@ -216,7 +365,14 @@ export async function loadSnowAssets(onProgress) {
     const gltf = propGltfs[i]
     if (!gltf?.scene) return
     const key = stripExt(file)
-    applyModelSettings(gltf.scene, holidayTex)
+    const isSnow = key.includes('snow-')
+    applyModelSettings(gltf.scene, holidayTex, {
+      sharedMat: isSnow ? snowMat : holidayMat,
+      isSnow,
+      disposeReplaced: true,
+    })
+    // gingerbread-man natively spans width along X (~0.339) vs thickness along Z (~0.080),
+    // with icing/face details protruding toward +Z (max.z ~0.054 vs min.z ~-0.026).
     const { size } = measureObject(gltf.scene)
     props[key] = {
       key,
@@ -234,6 +390,11 @@ export async function loadSnowAssets(onProgress) {
     textures: {
       chars: charTex,
       holiday: holidayTex,
+    },
+    materials: {
+      chars: charMat,
+      holiday: holidayMat,
+      snow: snowMat,
     },
     charFiles: [...CHAR_FILES],
     propKeys: Object.keys(props),
@@ -255,7 +416,10 @@ export function instantiateProp(assets, key, { scale = 1, targetHeight = null } 
 
   root.name = cleanKey
   const model = entry.scene.clone(true)
-  applyModelSettings(model, assets?.textures?.holiday ?? null)
+  const sharedMat = cleanKey.includes('snow-')
+    ? assets?.materials?.snow ?? assets?.materials?.holiday ?? null
+    : assets?.materials?.holiday ?? null
+  applyModelSettings(model, assets?.textures?.holiday ?? null, { sharedMat })
 
   const raw = measureObject(model)
   const rawHeight = raw.size.y > 1e-5 ? raw.size.y : 1
@@ -292,7 +456,9 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
 
   if (entry?.scene) {
     model = SkeletonUtils.clone(entry.scene)
-    applyModelSettings(model, assets?.textures?.chars ?? null)
+    applyModelSettings(model, assets?.textures?.chars ?? null, {
+      sharedMat: assets?.materials?.chars ?? null,
+    })
 
     const raw = measureObject(model)
     rawSize = raw.size.clone()
@@ -348,25 +514,26 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     root.add(selfRing)
   }
 
-  // Held charging snowball preview attached to right hand when available
+  // Held charging snowball preview; hidden by default and only shown while actively charging
   const armRight = model.getObjectByName('arm-right')
   const ballGeo = new T.SphereGeometry(0.18 / (armRight ? charScale : 1), 14, 12)
   const ballMat = new T.MeshStandardMaterial({
     color: '#ffffff',
-    roughness: 0.88,
-    emissive: '#cde6ff',
-    emissiveIntensity: 0.25,
+    roughness: 0.78,
+    metalness: 0.0,
+    emissive: '#e0f2fe',
+    emissiveIntensity: 0.45,
   })
   const chargeBall = new T.Mesh(ballGeo, ballMat)
-  chargeBall.castShadow = true
+  chargeBall.castShadow = false
   chargeBall.visible = false
   if (armRight) {
     // Kenney character right arm extends along local -X from shoulder pivot
-    const handReach = Math.min(0.42, Math.max(0.22, rawSize.x * 0.5 - 0.14))
-    chargeBall.position.set(-handReach, 0, 0.02)
+    const handReach = Math.min(0.36, Math.max(0.22, rawSize.x * 0.34))
+    chargeBall.position.set(-handReach, -0.01, 0.02)
     armRight.add(chargeBall)
   } else {
-    chargeBall.position.set(-0.46, 0.98, 0.36)
+    chargeBall.position.set(-0.42, 0.98, 0.36)
     root.add(chargeBall)
   }
 
@@ -374,14 +541,16 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   let labelName = name
   const initialTex = new T.CanvasTexture(makeLabelTexture(labelName, { isSelf, isReal }))
   initialTex.colorSpace = T.SRGBColorSpace
+  initialTex.minFilter = T.LinearFilter
+  initialTex.magFilter = T.LinearFilter
   const labelMat = new T.SpriteMaterial({
     map: initialTex,
     transparent: true,
     depthTest: false,
   })
   const labelSprite = new T.Sprite(labelMat)
-  labelSprite.scale.set(2.4, 0.9, 1)
-  labelSprite.position.y = 2.38
+  labelSprite.scale.set(2.8, 1.05, 1)
+  labelSprite.position.y = 2.48
   root.add(labelSprite)
 
   const playAnim = (animName, { loop = true, speed = 1, fade = 0.18 } = {}) => {
@@ -436,6 +605,8 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     const canvas = makeLabelTexture(labelName, { isSelf, isReal, emote })
     const nextTex = new T.CanvasTexture(canvas)
     nextTex.colorSpace = T.SRGBColorSpace
+    nextTex.minFilter = T.LinearFilter
+    nextTex.magFilter = T.LinearFilter
     labelMat.map?.dispose()
     labelMat.map = nextTex
     labelMat.needsUpdate = true
@@ -529,7 +700,9 @@ export function createHolidayTrain(assets) {
     }
 
     const model = entry.scene.clone(true)
-    applyModelSettings(model, assets?.textures?.holiday ?? null)
+    applyModelSettings(model, assets?.textures?.holiday ?? null, {
+      sharedMat: assets?.materials?.holiday ?? null,
+    })
     model.scale.setScalar(trainScale)
     // Kenney train models face +X natively; rotate -PI/2 around Y so front faces +Z
     model.rotation.y = -Math.PI / 2

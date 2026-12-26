@@ -2,26 +2,72 @@ import React, { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import {
   AI_COUNT, AI_NAMES, BUNKER_SPOTS, CABIN_SPOTS, CHAR_OPTIONS, DEFAULT_ROOM,
-  EMOTES, ICE_POND, MAX_SNOWMEN, RANDOM_PLAYER_NAMES, SNOW_MOUND_SPOTS,
-  TRAIN_RADIUS, WORLD_RADIUS, isOnPond, makeRoomFromUrl, resolveObstacles,
+  EMOTES, ICE_POND, LAMP_SPOTS, MAX_SNOWMEN, POWERUP_TYPES, RANDOM_PLAYER_NAMES,
+  SEED_SNOWMEN, SNOW_MOUND_SPOTS, TRAIN_RADIUS, WORLD_RADIUS,
+  isOnPond, makeRoomFromUrl, resolveObstacles,
 } from './constants'
 import { snowAudio } from './audio'
 import { createSnowNet } from './net'
 import {
-  buildCabinMesh, createSnowTrailController,
+  buildCabinMesh, buildRailroadRing, buildSnowmanPreview,
+  buildSparklingIcePond, createSnowTrailController,
 } from './meshes'
 import {
   createHolidayTrain, createKenneyCharacter, createKenneySnowman,
-  instantiateProp, loadSnowAssets,
+  createSoftSnowTexture, createWarmGlowTexture, instantiateProp, loadSnowAssets,
 } from './assets'
 import { SnowHud } from './SnowHud'
 import './snow.css'
 
 const rand = (a, b) => a + Math.random() * (b - a)
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
+const FESTIVE_DEFAULT_CHARS = [0, 1, 2, 3, 5] // 小红帽, 松针铃, 莓果糖, 极光星, 姜饼仔 (skip police boy-a)
+
+const FESTIVE_PROPS = [
+  { k: 'sled', x: 0.0, z: -9.3, r: 0.08, h: 0.98, colR: 0.85 },
+  { k: 'reindeer', x: -2.7, z: -9.5, r: 0.45, h: 1.88, colR: 0.72 },
+  { k: 'reindeer', x: 2.8, z: -9.4, r: -0.45, h: 1.82, colR: 0.72 },
+  { k: 'nutcracker', x: -3.2, z: 10.2, r: 0.15, h: 2.05, colR: 0.58 },
+  { k: 'nutcracker', x: 3.2, z: 10.2, r: -0.15, h: 2.05, colR: 0.58 },
+  { k: 'gingerbread-man', x: -7.5, z: 10.4, r: 0.34, h: 1.15, colR: 0.5 },
+  { k: 'gingerbread-man', x: 8.6, z: 9.8, r: -0.34, h: 1.15, colR: 0.5 },
+  { k: 'candy-cane-red', x: -4.1, z: 2.2, r: 0.18, h: 1.9, colR: 0.38 },
+  { k: 'candy-cane-green', x: 4.1, z: 2.2, r: -0.18, h: 1.9, colR: 0.38 },
+  { k: 'candy-cane-red', x: -4.2, z: -3.0, r: 0.25, h: 1.85, colR: 0.38 },
+  { k: 'candy-cane-green', x: 4.2, z: -3.0, r: -0.25, h: 1.85, colR: 0.38 },
+  { k: 'bench', x: -12.6, z: -6.4, r: 1.05, h: 1.08, colR: 0.75 },
+  { k: 'bench', x: 11.4, z: 8.2, r: -2.18, h: 1.08, colR: 0.75 },
+  { k: 'bench', x: 14.0, z: -10.5, r: 0.0, h: 1.08, colR: 0.75 },
+]
 
 function makeId(prefix = 'p') {
   return `${prefix}-${Math.random().toString(36).slice(2, 9)}`
+}
+
+function resolveWithProps(x, z, radius = 0.55) {
+  let { x: nx, z: nz } = resolveObstacles(x, z, radius)
+  for (const p of FESTIVE_PROPS) {
+    const dx = nx - p.x
+    const dz = nz - p.z
+    const d = Math.hypot(dx, dz)
+    const minDist = p.colR + radius
+    if (d < minDist) {
+      if (d > 0.0001) {
+        const push = (minDist - d) * 0.85
+        nx += (dx / d) * push
+        nz += (dz / d) * push
+      } else {
+        nz += minDist
+      }
+    }
+  }
+  return { x: nx, z: nz }
+}
+
+function lerpAngle(current, target, alpha) {
+  let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI
+  if (diff < -Math.PI) diff += Math.PI * 2
+  return current + diff * alpha
 }
 
 export function SnowArena({ onSwitchToTree }) {
@@ -31,25 +77,30 @@ export function SnowArena({ onSwitchToTree }) {
 
   const [profile, setProfile] = useState(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem('snow-profile-v2') || 'null')
+      const saved = JSON.parse(localStorage.getItem('snow-profile-v3') || 'null')
       if (saved?.name && Number.isInteger(saved.charIdx)) return saved
     } catch {}
     return {
       name: pick(RANDOM_PLAYER_NAMES),
-      charIdx: Math.floor(Math.random() * CHAR_OPTIONS.length),
+      charIdx: pick(FESTIVE_DEFAULT_CHARS),
     }
   })
 
   const [roomName, setRoomName] = useState(makeRoomFromUrl)
+  const [dayMode, setDayMode] = useState('night')
   const [score, setScore] = useState(0)
   const [combo, setCombo] = useState(0)
   const [leaderboard, setLeaderboard] = useState([])
-  const [snowmanCount, setSnowmanCount] = useState(3)
+  const [myRank, setMyRank] = useState(1)
+  const [snowmanCount, setSnowmanCount] = useState(SEED_SNOWMEN.length)
   const [onlineInfo, setOnlineInfo] = useState({ count: 1, rtcCount: 0, mode: 'local-ready', roomName })
   const [muted, setMuted] = useState(false)
   const [musicPlaying, setMusicPlaying] = useState(false)
   const [buildStep, setBuildStep] = useState(0)
   const [chargePct, setChargePct] = useState(0)
+  const [activePowerup, setActivePowerup] = useState(null)
+  const [feverTime, setFeverTime] = useState(false)
+  const [floatingPopups, setFloatingPopups] = useState([])
   const [toast, setToast] = useState('')
   const [loadingPct, setLoadingPct] = useState(8)
 
@@ -58,22 +109,36 @@ export function SnowArena({ onSwitchToTree }) {
   const knobRef = useRef(null)
   const toastTimer = useRef(null)
   const profileRef = useRef(profile)
+  const dayModeRef = useRef(dayMode)
   profileRef.current = profile
+  dayModeRef.current = dayMode
 
-  const showToast = (msg) => {
+  const showToast = (msg, dur = 2400) => {
     setToast(msg)
     if (toastTimer.current) clearTimeout(toastTimer.current)
-    toastTimer.current = setTimeout(() => setToast(''), 2300)
+    toastTimer.current = setTimeout(() => setToast(''), dur)
+  }
+
+  const handleToggleDayMode = () => {
+    setDayMode((prev) => {
+      const next = prev === 'night' ? 'day' : 'night'
+      showToast(next === 'night' ? '🌙 已切换至暖夜极光雪场' : '☀️ 已切换至晴朗雪晨')
+      return next
+    })
   }
 
   useEffect(() => {
-    try { localStorage.setItem('snow-profile-v2', JSON.stringify(profile)) } catch {}
+    try { localStorage.setItem('snow-profile-v3', JSON.stringify(profile)) } catch {}
     apiRef.current?.updateProfile(profile)
   }, [profile])
 
   useEffect(() => {
     snowAudio.setMuted(muted)
   }, [muted])
+
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current)
+  }, [])
 
   const handleToggleMusic = () => {
     const audio = bgmRef.current
@@ -92,13 +157,13 @@ export function SnowArena({ onSwitchToTree }) {
   }
 
   const handleSwitchRoom = (rawRoom) => {
-    const clean = String(rawRoom || '').trim().replace(/[^A-Za-z0-9\-_]/g, '').slice(0, 24) || DEFAULT_ROOM
+    const clean = String(rawRoom || '').trim().replace(/[^A-Za-z0-9\-_]/g, '').slice(0, 28) || DEFAULT_ROOM
     window.location.hash = `room=${clean}`
     setRoomName(clean)
     showToast(`已进入联机雪场：${clean}`)
   }
 
-  // Main Three.js + Kenney CC0 GLB + Physics + Multiplayer Engine
+  // Main Three.js + Kenney CC0 GLB + Physics + Power-ups + Fever + Multiplayer Engine
   useEffect(() => {
     const container = mountRef.current
     if (!container) return
@@ -111,72 +176,152 @@ export function SnowArena({ onSwitchToTree }) {
     renderer.shadowMap.type = T.PCFSoftShadowMap
     renderer.outputColorSpace = T.SRGBColorSpace
     renderer.toneMapping = T.ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.08
+    renderer.toneMappingExposure = 1.12
     container.innerHTML = ''
     container.appendChild(renderer.domElement)
 
     const scene = new T.Scene()
-    scene.background = new T.Color('#6f96c7')
-    scene.fog = new T.Fog('#9cbbe0', 38, 96)
+    scene.background = new T.Color('#132242')
+    scene.fog = new T.FogExp2('#1d2e50', 0.0082)
 
-    const camera = new T.PerspectiveCamera(48, container.clientWidth / Math.max(1, container.clientHeight), 0.2, 190)
+    const isMobileInit = container.clientWidth < 760
+    const camera = new T.PerspectiveCamera(50, container.clientWidth / Math.max(1, container.clientHeight), 0.2, 210)
     const startX = 0
-    const startZ = 10.6
-    const initDist = container.clientWidth < 760 ? 15.8 : 13.8
-    const initH = container.clientWidth < 760 ? 9.8 : 8.2
-    // Frame 0 starts elevated behind player — ZERO under-ground clip!
+    const startZ = 12.8
+    const initDist = isMobileInit ? 21.5 : 19.6
+    const initH = isMobileInit ? 12.4 : 10.6
+    // Elevated hero frame showing full Christmas tree star topper + train + village + player
     camera.position.set(startX, initH, startZ + initDist)
-    camera.lookAt(startX, 1.35, startZ)
+    camera.lookAt(startX, 2.5, startZ - 3.0)
 
-    // --- Bright Cozy Nordic Twilight Sky Dome ---
+    const softSnowTex = createSoftSnowTexture(64)
+    const warmGlowTex = createWarmGlowTexture(128)
+
+    // --- Rich Dual-Theme Sky Dome (Velvety Aurora Twilight ↔ Sunny Alpine Morning) ---
     const skyMat = new T.ShaderMaterial({
       side: T.BackSide,
       depthWrite: false,
-      uniforms: { uTime: { value: 0 } },
+      uniforms: {
+        uTime: { value: 0 },
+        uDay: { value: dayModeRef.current === 'day' ? 1 : 0 },
+        uFever: { value: 0 },
+      },
       vertexShader: `
         varying vec3 vPos;
         void main() { vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
       `,
       fragmentShader: `
         uniform float uTime;
+        uniform float uDay;
+        uniform float uFever;
         varying vec3 vPos;
         void main() {
-          float h = clamp(normalize(vPos).y, 0.0, 1.0);
-          vec3 col = mix(vec3(0.80, 0.88, 0.97), vec3(0.30, 0.48, 0.74), smoothstep(0.0, 0.36, h));
-          col = mix(col, vec3(0.11, 0.20, 0.39), smoothstep(0.32, 0.92, h));
-          float band = exp(-abs(h - (0.34 + sin(vPos.x * 0.04 + uTime * 0.28) * 0.045)) * 16.0);
-          float shimmer = 0.5 + 0.5 * sin(vPos.x * 0.14 + uTime * 0.55);
-          col += vec3(0.24, 0.90, 0.74) * band * shimmer * 0.28;
+          vec3 dir = normalize(vPos);
+          float h = clamp(dir.y, 0.0, 1.0);
+          // Cozy twilight aurora night: rose-violet horizon -> royal sapphire -> deep velvet zenith
+          vec3 nHori = vec3(0.42, 0.34, 0.50);
+          vec3 nMid  = vec3(0.11, 0.21, 0.42);
+          vec3 nTop  = vec3(0.04, 0.08, 0.20);
+          vec3 nightCol = mix(nHori, nMid, smoothstep(0.0, 0.24, h));
+          nightCol = mix(nightCol, nTop, smoothstep(0.20, 0.85, h));
+
+          // Undulating emerald-mint + champagne gold aurora curtains
+          float w1 = sin(dir.x * 5.2 + dir.z * 3.1 + uTime * 0.34) * 0.06;
+          float w2 = cos(dir.x * 3.7 - dir.z * 4.4 + uTime * 0.22) * 0.04;
+          float band1 = exp(-abs(h - (0.34 + w1)) * 13.0);
+          float band2 = exp(-abs(h - (0.46 + w2)) * 18.0);
+          float shim = 0.55 + 0.45 * sin(dir.x * 11.0 + uTime * 0.65);
+          vec3 auroraA = vec3(0.18, 0.96, 0.72) * band1 * shim * 0.42;
+          vec3 auroraB = vec3(0.96, 0.78, 0.38) * band2 * (0.5 + 0.5 * cos(dir.z * 8.0 + uTime * 0.45)) * 0.22;
+          nightCol += auroraA + auroraB;
+
+          // Bright sunny winter morning
+          vec3 dHori = vec3(0.88, 0.94, 1.0);
+          vec3 dMid  = vec3(0.52, 0.75, 0.96);
+          vec3 dTop  = vec3(0.26, 0.53, 0.86);
+          vec3 dayCol = mix(dHori, dMid, smoothstep(0.0, 0.30, h));
+          dayCol = mix(dayCol, dTop, smoothstep(0.26, 0.92, h));
+
+          vec3 col = mix(nightCol, dayCol, uDay);
+          // Golden shimmer wash during Fever mode
+          float feverBand = exp(-abs(h - 0.16) * 6.5);
+          col += vec3(1.0, 0.78, 0.28) * feverBand * uFever * 0.28;
           gl_FragColor = vec4(col, 1.0);
         }
       `,
     })
-    scene.add(new T.Mesh(new T.SphereGeometry(120, 32, 20), skyMat))
+    const skyGeo = new T.SphereGeometry(132, 32, 20)
+    scene.add(new T.Mesh(skyGeo, skyMat))
 
+    // Twinkling night starfield
+    const starCount = 420
+    const starPos = new Float32Array(starCount * 3)
+    for (let i = 0; i < starCount; i++) {
+      const theta = rand(0, Math.PI * 2)
+      const phi = rand(0.1, Math.PI * 0.44)
+      const r = rand(95, 120)
+      starPos[i * 3] = Math.cos(theta) * Math.cos(phi) * r
+      starPos[i * 3 + 1] = Math.sin(phi) * r
+      starPos[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * r
+    }
+    const starGeo = new T.BufferGeometry()
+    starGeo.setAttribute('position', new T.BufferAttribute(starPos, 3))
+    const starMat = new T.PointsMaterial({
+      map: softSnowTex,
+      color: '#fff9e6',
+      size: 1.4,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    })
+    const stars = new T.Points(starGeo, starMat)
+    scene.add(stars)
+
+    // Luminous Full Moon + Soft Halo
     const moon = new T.Mesh(
-      new T.CircleGeometry(4.4, 32),
-      new T.MeshBasicMaterial({ color: '#fff8e2' })
+      new T.CircleGeometry(4.6, 32),
+      new T.MeshBasicMaterial({ color: '#fff7de', fog: false })
     )
-    moon.position.set(-28, 36, -76)
+    moon.position.set(-28, 34, -84)
     moon.lookAt(0, 0, 0)
     scene.add(moon)
 
-    // --- Crisp Bright Winter Lighting ---
-    scene.add(new T.HemisphereLight('#e4f2ff', '#92aec9', 1.15))
-    const sun = new T.DirectionalLight('#fff2da', 1.5)
+    const moonHaloMat = new T.SpriteMaterial({
+      map: warmGlowTex,
+      color: '#ffe8b8',
+      transparent: true,
+      opacity: 0.65,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      fog: false,
+    })
+    const moonHalo = new T.Sprite(moonHaloMat)
+    moonHalo.position.copy(moon.position)
+    moonHalo.scale.set(22, 22, 1)
+    scene.add(moonHalo)
+
+    // --- Balanced Moonlit-Night ↔ Crisp-Day Lighting ---
+    const hemiLight = new T.HemisphereLight('#a8ccff', '#3a4e76', 0.96)
+    scene.add(hemiLight)
+    const sun = new T.DirectionalLight('#d8eaff', 1.02)
     sun.position.set(22, 34, 18)
     sun.castShadow = true
     sun.shadow.mapSize.set(1024, 1024)
     sun.shadow.camera.near = 4
-    sun.shadow.camera.far = 96
-    const sd = 34
+    sun.shadow.camera.far = 104
+    const sd = 36
     sun.shadow.camera.left = -sd
     sun.shadow.camera.right = sd
     sun.shadow.camera.top = sd
     sun.shadow.camera.bottom = -sd
     scene.add(sun)
 
-    // --- Fluffy Snowy Field with Live Dynamic Footprints & Rolling Trails ---
+    const warmFill = new T.DirectionalLight('#ffd29e', 0.34)
+    warmFill.position.set(-18, 12, 26)
+    scene.add(warmFill)
+
+    // --- Fluffy Snow Ground with Persistent Village Footpaths & Footprints ---
     const trail = createSnowTrailController()
     const groundSpan = WORLD_RADIUS * 2.15
     const ground = new T.Mesh(
@@ -192,133 +337,302 @@ export function SnowArena({ onSwitchToTree }) {
     ground.receiveShadow = true
     scene.add(ground)
 
-    // Frozen Sparkling Ice Pond (+32% speed slide!)
-    const pond = new T.Mesh(
-      new T.CircleGeometry(1, 40),
-      new T.MeshStandardMaterial({
-        color: '#a8dcf6',
-        roughness: 0.14,
-        metalness: 0.35,
-        emissive: '#4d93bd',
-        emissiveIntensity: 0.2,
-      })
-    )
-    pond.rotation.x = -Math.PI / 2
-    pond.scale.set(ICE_POND.rx, ICE_POND.rz, 1)
-    pond.position.set(ICE_POND.x, 0.02, ICE_POND.z)
-    pond.receiveShadow = true
-    scene.add(pond)
+    // Sparkling Frosted Ice Pond at (13.8, -3.5) with glacial cracks & snowbank edging!
+    const pondGroup = buildSparklingIcePond(ICE_POND.rx, ICE_POND.rz)
+    pondGroup.position.set(ICE_POND.x, 0, ICE_POND.z)
+    scene.add(pondGroup)
 
-    // Aim Reticle Ring on Snow
-    const aimRing = new T.Mesh(
-      new T.RingGeometry(0.42, 0.56, 24),
-      new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide, transparent: true, opacity: 0.78 })
-    )
+    // Detailed Railway Ring at TRAIN_RADIUS = 7.4 (ballast + sleepers + twin metallic rails)
+    scene.add(buildRailroadRing(TRAIN_RADIUS))
+
+    // Aim Reticle Ring & Bold Dotted Parabolic Ballistic Arc!
+    const aimRingMat = new T.MeshBasicMaterial({
+      color: '#ffd859', side: T.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false,
+    })
+    const aimRing = new T.Mesh(new T.RingGeometry(0.5, 0.76, 32), aimRingMat)
     aimRing.rotation.x = -Math.PI / 2
-    aimRing.position.y = 0.06
+    aimRing.position.y = 0.08
+    aimRing.renderOrder = 21
     aimRing.visible = false
     scene.add(aimRing)
 
+    const ARC_DOT_COUNT = 12
+    const arcDotGeo = new T.SphereGeometry(0.18, 10, 10)
+    const arcDotMat = new T.MeshBasicMaterial({
+      color: '#ffd859', transparent: true, opacity: 0.9, depthWrite: false, depthTest: false,
+    })
+    const arcDots = Array.from({ length: ARC_DOT_COUNT }, () => {
+      const m = new T.Mesh(arcDotGeo, arcDotMat)
+      m.renderOrder = 22
+      m.visible = false
+      scene.add(m)
+      return m
+    })
+
     // Far gentle snowy peaks horizon
-    const peakMat = new T.MeshStandardMaterial({ color: '#dae8f8', roughness: 0.95 })
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2
-      const r = 70 + (i % 3) * 6
-      const h = 16 + (i % 4) * 7
+    const peakMat = new T.MeshStandardMaterial({ color: '#d4e5f7', roughness: 0.96 })
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2
+      const r = 74 + (i % 3) * 6
+      const h = 17 + (i % 4) * 7
       const peak = new T.Mesh(new T.ConeGeometry(16 + (i % 3) * 4, h, 6), peakMat)
-      peak.position.set(Math.cos(a) * r, h * 0.45 - 2, Math.sin(a) * r)
+      peak.position.set(Math.cos(a) * r, h * 0.44 - 2, Math.sin(a) * r)
       peak.rotation.y = a
       scene.add(peak)
     }
 
-    // Warm Cozy Nordic Cabins around the outer village square
-    CABIN_SPOTS.forEach((spot) => scene.add(buildCabinMesh(spot)))
+    // Upgraded Storybook Nordic Cabins with warm window pools & chimney smoke anchors!
+    const chimneyPositions = []
+    CABIN_SPOTS.forEach((spot) => {
+      scene.add(buildCabinMesh(spot))
+      const sinR = Math.sin(spot.rot)
+      const cosR = Math.cos(spot.rot)
+      // Chimney local offset in buildCabinMesh is (1.42, 5.4, -0.78)
+      chimneyPositions.push({
+        x: spot.x + 1.42 * cosR - 0.78 * sinR,
+        y: 5.5,
+        z: spot.z - 1.42 * sinR - 0.78 * cosR,
+      })
+    })
 
-    // Snowfall particles
-    const snowCount = 780
+    // Soft Feathered Round Falling Snow Particles (NO hard white squares!)
+    const snowCount = 860
     const snowPos = new Float32Array(snowCount * 3)
     const snowSpeed = new Float32Array(snowCount)
     for (let i = 0; i < snowCount; i++) {
-      snowPos[i * 3] = rand(-46, 46)
-      snowPos[i * 3 + 1] = rand(0, 28)
-      snowPos[i * 3 + 2] = rand(-46, 46)
-      snowSpeed[i] = rand(1.5, 3.2)
+      snowPos[i * 3] = rand(-48, 48)
+      snowPos[i * 3 + 1] = rand(0, 30)
+      snowPos[i * 3 + 2] = rand(-48, 48)
+      snowSpeed[i] = rand(1.4, 3.0)
     }
     const snowGeo = new T.BufferGeometry()
     snowGeo.setAttribute('position', new T.BufferAttribute(snowPos, 3))
-    const snowPoints = new T.Points(
-      snowGeo,
-      new T.PointsMaterial({ color: '#ffffff', size: 0.25, transparent: true, opacity: 0.85 })
-    )
+    const snowMat = new T.PointsMaterial({
+      map: softSnowTex,
+      color: '#ffffff',
+      size: 0.56,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      alphaTest: 0.01,
+    })
+    const snowPoints = new T.Points(snowGeo, snowMat)
     scene.add(snowPoints)
 
-    // Train circular track visual ring (centered at TRAIN_RADIUS = 5.4)
-    const trackOuter = new T.Mesh(
-      new T.RingGeometry(TRAIN_RADIUS - 0.36, TRAIN_RADIUS + 0.36, 64),
-      new T.MeshStandardMaterial({ color: '#5c4b3c', roughness: 0.9, side: T.DoubleSide })
-    )
-    trackOuter.rotation.x = -Math.PI / 2
-    trackOuter.position.y = 0.03
-    scene.add(trackOuter)
+    // Lighting helpers updated dynamically by day/night toggle & twinkling bulbs
+    const lanternHalos = []
+    const lanternLights = []
+    const fairyBulbs = []
+    let treeGlowLight = null
+    let treeStarHalo = null
+    let trainLampLight = null
+    let trainLampSprite = null
 
-    // Snowball splatter particles & projectiles
+    // Shared projectile & particle pools
     const projectiles = []
     const bursts = []
     const ballGeo = new T.SphereGeometry(1, 12, 10)
-    const ballMat = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85, emissive: '#d8edff', emissiveIntensity: 0.16 })
-    const puffGeo = new T.SphereGeometry(0.11, 6, 6)
-    const puffMat = new T.MeshBasicMaterial({ color: '#f8fcff' })
+    const ballMat = new T.MeshStandardMaterial({
+      color: '#ffffff', roughness: 0.8, emissive: '#dff2ff', emissiveIntensity: 0.25,
+    })
+    const megaBallMat = new T.MeshStandardMaterial({
+      color: '#fff6e0', roughness: 0.65, emissive: '#ffae47', emissiveIntensity: 0.5,
+    })
+    const rapidBallMat = new T.MeshStandardMaterial({
+      color: '#ffe8ee', roughness: 0.72, emissive: '#ff5f84', emissiveIntensity: 0.45,
+    })
+    const tripleBallMat = new T.MeshStandardMaterial({
+      color: '#e6f9ff', roughness: 0.72, emissive: '#6ad2ff', emissiveIntensity: 0.45,
+    })
+    const puffGeo = new T.SphereGeometry(0.12, 6, 6)
+    const puffMats = {
+      snow: new T.MeshBasicMaterial({ color: '#f8fcff' }),
+      gold: new T.MeshBasicMaterial({ color: '#ffd966' }),
+      ice: new T.MeshBasicMaterial({ color: '#8ee6ff' }),
+      pink: new T.MeshBasicMaterial({ color: '#ff8da8' }),
+      smoke: new T.MeshBasicMaterial({ color: '#eef4ff', transparent: true, opacity: 0.58 }),
+      mint: new T.MeshBasicMaterial({ color: '#7fffc4' }),
+    }
 
-    const spawnBurst = (x, y, z, count = 14, power = 4.6) => {
+    const spawnBurst = (x, y, z, count = 12, power = 4.6, tone = 'snow', scaleMul = 1) => {
+      if (bursts.length > 260) return
+      const mat = puffMats[tone] || puffMats.snow
       for (let i = 0; i < count; i++) {
-        const m = new T.Mesh(puffGeo, puffMat)
+        const m = new T.Mesh(puffGeo, mat)
         m.position.set(x, y, z)
         const a = rand(0, Math.PI * 2)
-        const spd = rand(1.1, power)
+        const spd = rand(0.9, power)
         m.userData = {
           vx: Math.cos(a) * spd,
-          vy: rand(2.1, power * 1.1),
+          vy: tone === 'smoke' ? rand(1.1, 2.0) : rand(2.0, power * 1.1),
           vz: Math.sin(a) * spd,
-          life: rand(0.38, 0.78),
+          life: tone === 'smoke' ? rand(1.1, 1.8) : rand(0.32, 0.72),
+          maxLife: tone === 'smoke' ? 1.8 : 0.72,
+          gravity: tone === 'smoke' ? -0.6 : 12,
+          scaleMul: tone === 'smoke' ? scaleMul * 2.1 : scaleMul,
         }
         scene.add(m)
         bursts.push(m)
       }
     }
 
-    const spawnProjectile = ({ ownerId, isLocal, x, y, z, vx, vy, vz, radius = 0.22, mega = false }) => {
-      const mesh = new T.Mesh(ballGeo, ballMat)
+    const spawnFirework = (x, y, z) => {
+      const palette = ['gold', 'ice', 'pink', 'mint']
+      const tone = pick(palette)
+      for (let i = 0; i < 24; i++) {
+        const m = new T.Mesh(puffGeo, puffMats[tone])
+        m.position.set(x, y, z)
+        const theta = rand(0, Math.PI * 2)
+        const phi = rand(-0.6, 0.9)
+        const spd = rand(3.5, 7.8)
+        m.userData = {
+          vx: Math.cos(theta) * Math.cos(phi) * spd,
+          vy: Math.sin(phi) * spd + 1.2,
+          vz: Math.sin(theta) * Math.cos(phi) * spd,
+          life: rand(0.65, 1.15),
+          maxLife: 1.15,
+          gravity: 5.2,
+          scaleMul: 1.4,
+        }
+        scene.add(m)
+        bursts.push(m)
+      }
+    }
+
+    const spawnProjectile = ({ ownerId, isLocal, x, y, z, vx, vy, vz, radius = 0.22, mega = false, style = 'normal' }) => {
+      const mat = mega ? megaBallMat : style === 'rapid' ? rapidBallMat : style === 'triple' ? tripleBallMat : ballMat
+      const mesh = new T.Mesh(ballGeo, mat)
       mesh.scale.setScalar(radius)
       mesh.position.set(x, y, z)
       mesh.castShadow = true
       scene.add(mesh)
-      projectiles.push({ ownerId, isLocal, x, y, z, vx, vy, vz, radius, mega, mesh, life: 2.8 })
+      projectiles.push({
+        ownerId, isLocal, x, y, z, vx, vy, vz, radius, mega, style, mesh, life: 2.9, trailTick: 0,
+      })
     }
 
-    // Dynamic state holders populated once Kenney GLBs finish loading
+    // 3D-Projected Floating Popups (throttled state sync)
+    const popupsRaw = []
+    const projVec = new T.Vector3()
+    let lastPopupSync = 0
+    const spawnPopup = (wx, wy, wz, text, color = '#ffe57f') => {
+      popupsRaw.push({
+        id: makeId('pop'),
+        wx, wy, wz,
+        text, color,
+        age: 0,
+        dur: 1.15,
+      })
+      if (popupsRaw.length > 10) popupsRaw.shift()
+    }
+
+    // Sky Mystery Gift Power-Up Drops!
+    const powerups = []
+    const chuteGeo = new T.SphereGeometry(0.95, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5)
+    const beaconGeo = new T.RingGeometry(0.75, 1.12, 24)
+    const ropeGeo = new T.BufferGeometry().setFromPoints([
+      new T.Vector3(-0.7, 1.9, 0), new T.Vector3(0, 0.55, 0),
+      new T.Vector3(0.7, 1.9, 0), new T.Vector3(0, 0.55, 0),
+    ])
+    const ropeMat = new T.LineBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0.72 })
+
     let assets = null
     let train = null
     let localPlayer = null
     let aiKids = []
     const remotePlayers = new Map()
     const snowmen = new Map()
+    const floatingSnowflakes = []
     let localScore = 0
     let localCombo = 0
     let lastHitAt = 0
+    let shakeIntensity = 0
+    let zoomFactor = 1.0
+    let powerupState = null // { type, expiresAt }
+    let lastPowerupHudSync = 0
+    let feverEndAt = 0
+    let nextFeverAt = 34 // First golden fever starts at 34s, then repeats every 50s!
+    let nextDropAt = 4.5 // First mystery gift lands fast so players experience it right away!
+    let lastFireworkAt = 0
+    let lastBuildActionAt = 0
 
-    // Rolling Snowball Builder State
+    // Rolling Snowball Builder State (with hat/scarf silhouette preview at step 3!)
     const buildState = {
       step: 0,
-      radius: 0.38,
+      radius: 0.42,
       base: null,
       mid: null,
       placedMeshes: [],
+      previewGhost: null,
     }
-    const rollingMat = new T.MeshStandardMaterial({ color: '#fbfdff', roughness: 0.85 })
-    const rollingBall = new T.Mesh(new T.SphereGeometry(1, 18, 16), rollingMat)
+    const rollingMat = new T.MeshStandardMaterial({ color: '#fbfdff', roughness: 0.88, emissive: '#d8eafe', emissiveIntensity: 0.08 })
+    const rollingBall = new T.Mesh(new T.IcosahedronGeometry(1, 2), rollingMat)
     rollingBall.castShadow = true
     rollingBall.visible = false
     scene.add(rollingBall)
+
+    const spawnPowerupDrop = () => {
+      if (!assets || powerups.length >= 3) return
+      const type = pick(POWERUP_TYPES)
+      // Drop in open ring r=8.8..16.5 avoiding obstacles & pond
+      let dx = 0
+      let dz = 11
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const a = rand(0, Math.PI * 2)
+        const d = rand(9.0, 16.5)
+        const cx = Math.cos(a) * d
+        const cz = Math.sin(a) * d
+        if (isOnPond(cx, cz)) continue
+        const res = resolveWithProps(cx, cz, 0.85)
+        if (Math.hypot(res.x - cx, res.z - cz) < 0.15) {
+          dx = cx
+          dz = cz
+          break
+        }
+      }
+
+      const giftKeys = ['present-a-cube', 'present-b-cube', 'present-b-round']
+      const box = new T.Group()
+      const gift = instantiateProp(assets, pick(giftKeys), { targetHeight: 0.88 })
+      box.add(gift)
+      const haloMat = new T.SpriteMaterial({
+        map: warmGlowTex,
+        color: type.color,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      })
+      const halo = new T.Sprite(haloMat)
+      halo.scale.set(2.8, 2.8, 1)
+      halo.position.y = 0.55
+      box.add(halo)
+
+      const chuteMat = new T.MeshStandardMaterial({
+        color: type.color, roughness: 0.55, side: T.DoubleSide, transparent: true, opacity: 0.9,
+      })
+      const chute = new T.Mesh(chuteGeo, chuteMat)
+      chute.position.y = 1.9
+      const ropes = new T.LineSegments(ropeGeo, ropeMat)
+      box.add(chute, ropes)
+
+      const beaconMat = new T.MeshBasicMaterial({
+        color: type.color, side: T.DoubleSide, transparent: true, opacity: 0.65, depthWrite: false,
+      })
+      const beacon = new T.Mesh(beaconGeo, beaconMat)
+      beacon.rotation.x = -Math.PI / 2
+      beacon.position.set(dx, 0.05, dz)
+      scene.add(beacon)
+
+      box.position.set(dx, 13.5, dz)
+      scene.add(box)
+      powerups.push({
+        id: makeId('pu'),
+        type, x: dx, y: 13.5, z: dz, landed: false,
+        box, chute, ropes, beacon, beaconMat, haloMat, life: 24,
+      })
+      showToast(`🎁 神秘礼盒空降啦！快去拾取「${type.emoji} ${type.label}」`)
+    }
 
     const addSnowman = (data) => {
       if (!assets || snowmen.has(data.id)) return
@@ -351,7 +665,9 @@ export function SnowArena({ onSwitchToTree }) {
         list.push({ id: ai.id, name: ai.name, score: ai.score || 0, isSelf: false, isReal: false })
       }
       list.sort((a, b) => b.score - a.score)
-      setLeaderboard(list.slice(0, 5))
+      const rankIdx = list.findIndex((e) => e.isSelf)
+      setMyRank(rankIdx >= 0 ? rankIdx + 1 : 1)
+      setLeaderboard(list)
     }
 
     // --- Serverless Dual-Transport Multiplayer ---
@@ -374,12 +690,12 @@ export function SnowArena({ onSwitchToTree }) {
         if (!rp) {
           rp = {
             id,
-            x: st.x ?? 0, z: st.z ?? 9, y: st.y ?? 0, rot: st.rot ?? 0,
-            tx: st.x ?? 0, tz: st.z ?? 9, ty: st.y ?? 0, trot: st.rot ?? 0,
+            x: st.x ?? 0, z: st.z ?? 11, y: st.y ?? 0, rot: st.rot ?? 0,
+            tx: st.x ?? 0, tz: st.z ?? 11, ty: st.y ?? 0, trot: st.rot ?? 0,
             name: st.name || '雪友',
             charIdx: st.charIdx ?? 0,
             score: st.score ?? 0,
-            hitTimer: 0, stepDist: 0, emoteTimer: 0,
+            hitTimer: 0, spinTimer: 0, stepDist: 0, emoteTimer: 0,
             char: createKenneyCharacter(assets, st.charIdx ?? 0, st.name || '雪友', { isSelf: false, isReal: true }),
           }
           rp.char.root.position.set(rp.x, rp.y, rp.z)
@@ -387,6 +703,12 @@ export function SnowArena({ onSwitchToTree }) {
           remotePlayers.set(id, rp)
           showToast(`❄️ ${rp.name} 加入了雪场！`)
           rebuildLeaderboard()
+          // Sync player-built snowmen to late-joining peer
+          const built = []
+          for (const { data } of snowmen.values()) {
+            if (!String(data.id).startsWith('seed-sm-')) built.push(data)
+          }
+          if (built.length > 0) net.sendEvent({ type: 'sync-snowmen', list: built })
         }
         rp.tx = st.x ?? rp.tx
         rp.tz = st.z ?? rp.tz
@@ -407,13 +729,16 @@ export function SnowArena({ onSwitchToTree }) {
             vx: evt.vx, vy: evt.vy, vz: evt.vz,
             radius: evt.radius || 0.22,
             mega: Boolean(evt.mega),
+            style: evt.style || 'normal',
           })
           const rp = remotePlayers.get(evt.senderId)
           rp?.char.playAnim('interact-right', { loop: false, speed: 1.5 })
         } else if (evt.type === 'snowman' && evt.data) {
           addSnowman(evt.data)
-          spawnBurst(evt.data.x, 1.5, evt.data.z, 22, 5.4)
+          spawnBurst(evt.data.x, 1.6, evt.data.z, 22, 5.4, 'gold')
           snowAudio.playVictory()
+        } else if (evt.type === 'sync-snowmen' && Array.isArray(evt.list)) {
+          evt.list.forEach((s) => { if (s?.id) addSnowman(s) })
         } else if (evt.type === 'emote') {
           const rp = remotePlayers.get(evt.senderId)
           if (rp) {
@@ -425,7 +750,7 @@ export function SnowArena({ onSwitchToTree }) {
       },
     })
 
-    // --- Input State ---
+    // --- Input & Ballistic Arc Helpers ---
     const keys = new Set()
     const raycaster = new T.Raycaster()
     const pointer = new T.Vector2()
@@ -434,51 +759,70 @@ export function SnowArena({ onSwitchToTree }) {
     let camYaw = 0
     let charging = false
     let chargeStart = 0
+    let lastSentCharge = -1
+    let rapidCooldown = 0
     let rightDrag = false
     let lastDragX = 0
+    let pointerActive = false
     let lastTargetX = 0
     let lastTargetZ = 0
 
-    const throwToward = (targetX, targetZ, charge = 0) => {
-      if (!localPlayer) return
+    const computeBallistics = (targetX, targetZ, charge = 0, forceMega = false) => {
       const dx = targetX - localPlayer.x
       const dz = targetZ - localPlayer.z
       const rawDist = Math.hypot(dx, dz)
-      const dist = Math.max(2.5, Math.min(26, rawDist))
+      const dist = Math.max(2.6, Math.min(27, rawDist))
       const dirX = rawDist > 0.01 ? dx / rawDist : Math.sin(localPlayer.rot)
       const dirZ = rawDist > 0.01 ? dz / rawDist : Math.cos(localPlayer.rot)
-      localPlayer.rot = Math.atan2(dirX, dirZ)
-
-      const flightTime = Math.max(0.32, Math.min(0.84, dist / (16.5 + charge * 9)))
+      const flightTime = Math.max(0.32, Math.min(0.84, dist / (16.8 + charge * 9.5)))
       const gravity = 20
-      const startY = localPlayer.y + 1.25
+      const startX0 = localPlayer.x + dirX * 0.55
+      const startY0 = localPlayer.y + 1.28
+      const startZ0 = localPlayer.z + dirZ * 0.55
       const vx = dirX * (dist / flightTime)
       const vz = dirZ * (dist / flightTime)
-      const vy = (0.72 - startY + 0.5 * gravity * flightTime * flightTime) / flightTime
-      const mega = charge > 0.62
-      const radius = 0.2 + charge * 0.24
-
-      localPlayer.char.playAnim('interact-right', { loop: false, speed: 1.65 })
-      spawnProjectile({
-        ownerId: localPlayer.id, isLocal: true,
-        x: localPlayer.x + dirX * 0.55, y: startY, z: localPlayer.z + dirZ * 0.55,
-        vx, vy, vz, radius, mega,
-      })
-      net.sendEvent({
-        type: 'throw',
-        x: localPlayer.x + dirX * 0.55, y: startY, z: localPlayer.z + dirZ * 0.55,
-        vx, vy, vz, radius, mega,
-      })
-      snowAudio.playThrow(charge)
+      const vy = (0.7 - startY0 + 0.5 * gravity * flightTime * flightTime) / flightTime
+      const mega = forceMega || charge > 0.62
+      const radius = forceMega ? 0.5 : 0.2 + charge * 0.24
+      return { startX0, startY0, startZ0, vx, vy, vz, dirX, dirZ, flightTime, mega, radius }
     }
 
-    const autoThrowAtNearest = (charge = 0.26) => {
+    const throwToward = (targetX, targetZ, charge = 0) => {
+      if (!localPlayer) return
+      const puId = powerupState?.type?.id || ''
+      const forceMega = puId === 'mega'
+      const style = puId === 'rapid' ? 'rapid' : puId === 'triple' ? 'triple' : forceMega ? 'mega' : 'normal'
+      const b = computeBallistics(targetX, targetZ, charge, forceMega)
+      localPlayer.rot = Math.atan2(b.dirX, b.dirZ)
+      localPlayer.char.playAnim('interact-right', { loop: false, speed: 1.75 })
+
+      const angles = puId === 'triple' ? [-0.21, 0, 0.21] : [0]
+      for (const angOff of angles) {
+        const c = Math.cos(angOff)
+        const s = Math.sin(angOff)
+        const vx = b.vx * c - b.vz * s
+        const vz = b.vx * s + b.vz * c
+        spawnProjectile({
+          ownerId: localPlayer.id, isLocal: true,
+          x: b.startX0, y: b.startY0, z: b.startZ0,
+          vx, vy: b.vy, vz, radius: b.radius, mega: b.mega, style,
+        })
+        net.sendEvent({
+          type: 'throw',
+          x: b.startX0, y: b.startY0, z: b.startZ0,
+          vx, vy: b.vy, vz, radius: b.radius, mega: b.mega, style,
+        })
+      }
+      snowAudio.playThrow(forceMega ? 1 : charge)
+    }
+
+    const autoThrowAtNearest = (charge = 0.3) => {
       if (!localPlayer) return
       let best = null
       let bestD = 999
       for (const c of [...aiKids, ...Array.from(remotePlayers.values())]) {
         const d = Math.hypot(c.x - localPlayer.x, c.z - localPlayer.z)
-        if (d < bestD && d < 24) { bestD = d; best = c }
+        if (d < bestD && d < 25) { bestD = d; best = c }
       }
       if (best) throwToward(best.x, best.z, charge)
       else throwToward(localPlayer.x + Math.sin(localPlayer.rot) * 10, localPlayer.z + Math.cos(localPlayer.rot) * 10, charge)
@@ -487,6 +831,10 @@ export function SnowArena({ onSwitchToTree }) {
     const clearBuildPreview = () => {
       buildState.placedMeshes.forEach((m) => scene.remove(m))
       buildState.placedMeshes = []
+      if (buildState.previewGhost) {
+        scene.remove(buildState.previewGhost)
+        buildState.previewGhost = null
+      }
       rollingBall.visible = false
       buildState.step = 0
       setBuildStep(0)
@@ -494,60 +842,88 @@ export function SnowArena({ onSwitchToTree }) {
 
     const advanceBuildSnowman = () => {
       if (!localPlayer) return
+      lastBuildActionAt = performance.now()
       if (buildState.step === 0) {
         buildState.step = 1
-        buildState.radius = 0.42
+        buildState.radius = 0.44
         rollingBall.scale.setScalar(buildState.radius)
         rollingBall.visible = true
         setBuildStep(1)
         snowAudio.playStack(false)
-        showToast('向前跑动滚大雪球，再点「堆雪人」放下底座！')
       } else if (buildState.step === 1) {
-        const rBase = Math.max(0.75, Math.min(1.05, buildState.radius))
-        const px = localPlayer.x + Math.sin(localPlayer.rot) * (rBase + 0.95)
-        const pz = localPlayer.z + Math.cos(localPlayer.rot) * (rBase + 0.95)
-        buildState.base = { x: px, z: pz, r: rBase }
-        const m = new T.Mesh(new T.SphereGeometry(rBase, 18, 16), rollingMat)
-        m.position.set(px, rBase * 0.8, pz)
+        const rBase = Math.max(0.76, Math.min(1.04, buildState.radius))
+        const rawX = localPlayer.x + Math.sin(localPlayer.rot) * (rBase + 1.05)
+        const rawZ = localPlayer.z + Math.cos(localPlayer.rot) * (rBase + 1.05)
+        // Resolve placement spot strictly away from bunkers/mounds/tree/cabins!
+        const safe = resolveWithProps(rawX, rawZ, rBase + 0.35)
+        buildState.base = { x: safe.x, z: safe.z, r: rBase }
+        // Gently push player behind boulder so they never clip inside it or a bunker
+        const pdx = localPlayer.x - safe.x
+        const pdz = localPlayer.z - safe.z
+        const pdist = Math.hypot(pdx, pdz)
+        if (pdist < rBase + 0.95) {
+          const ux = pdist > 0.01 ? pdx / pdist : -Math.sin(localPlayer.rot)
+          const uz = pdist > 0.01 ? pdz / pdist : -Math.cos(localPlayer.rot)
+          const pSafe = resolveWithProps(safe.x + ux * (rBase + 1.15), safe.z + uz * (rBase + 1.15), 0.55)
+          localPlayer.x = pSafe.x
+          localPlayer.z = pSafe.z
+        }
+        const m = new T.Mesh(new T.IcosahedronGeometry(rBase, 1), rollingMat)
+        m.position.set(safe.x, rBase * 0.8, safe.z)
         m.castShadow = true
         scene.add(m)
         buildState.placedMeshes.push(m)
         buildState.step = 2
-        buildState.radius = 0.34
+        buildState.radius = 0.36
         setBuildStep(2)
         snowAudio.playStack(false)
-        spawnBurst(px, rBase, pz, 10, 3.0)
-        showToast('底座完成！继续滚中段雪球再按 B 叠上去！')
+        spawnBurst(safe.x, rBase, safe.z, 12, 3.2)
       } else if (buildState.step === 2) {
-        const rMid = Math.max(0.54, Math.min(0.75, buildState.radius))
+        const rMid = Math.max(0.54, Math.min(0.72, buildState.radius))
         buildState.mid = { r: rMid }
         const b = buildState.base
-        const m = new T.Mesh(new T.SphereGeometry(rMid, 16, 14), rollingMat)
-        m.position.set(b.x, b.r * 1.62 + rMid * 0.65, b.z)
+        // Replace stacked balls with full hat/scarf ghost preview so step 3/3 reads clearly!
+        const m = new T.Mesh(new T.IcosahedronGeometry(rMid, 1), rollingMat)
+        m.position.set(b.x, b.r * 1.56 + rMid * 0.62, b.z)
         m.castShadow = true
         scene.add(m)
         buildState.placedMeshes.push(m)
+
+        const ghost = buildSnowmanPreview()
+        ghost.position.set(b.x, 0, b.z)
+        ghost.rotation.y = Math.atan2(localPlayer.x - b.x, localPlayer.z - b.z)
+        const gs = Math.max(0.88, Math.min(1.22, b.r / 0.84))
+        ghost.scale.setScalar(gs)
+        scene.add(ghost)
+        buildState.previewGhost = ghost
+
         buildState.step = 3
-        buildState.radius = 0.28
+        buildState.radius = 0.32
         setBuildStep(3)
         snowAudio.playStack(false)
-        spawnBurst(b.x, b.r * 1.62, b.z, 10, 3.0)
-        showToast('最后一步！再点一次召唤可爱大雪人！')
+        spawnBurst(b.x, b.r * 1.62, b.z, 14, 3.4, 'ice')
       } else if (buildState.step === 3) {
         const b = buildState.base
         const data = {
           id: makeId('sm'),
           x: b.x,
           z: b.z,
-          scale: Math.max(0.88, Math.min(1.22, b.r / 0.85)),
+          scale: Math.max(0.88, Math.min(1.22, b.r / 0.84)),
           rot: Math.atan2(localPlayer.x - b.x, localPlayer.z - b.z),
         }
         clearBuildPreview()
         addSnowman(data)
-        spawnBurst(data.x, 1.9, data.z, 28, 5.8)
+        const feverMul = elapsed < feverEndAt ? 2 : 1
+        const bonus = 3 * feverMul
+        localScore += bonus
+        setScore(localScore)
+        rebuildLeaderboard()
+        spawnPopup(data.x, 2.75, data.z, `⛄ 雪人 +${bonus}!`, '#7ff0b8')
+        spawnFirework(data.x, 4.2, data.z)
+        snowAudio.playStack(true)
         snowAudio.playVictory()
         net.sendEvent({ type: 'snowman', data })
-        showToast('⛄ 礼帽大雪人堆好啦！所有在线玩家都能看到它！')
+        showToast(`⛄ 礼帽大雪人完成！获得 +${bonus} 分！`)
       }
     }
 
@@ -557,9 +933,10 @@ export function SnowArena({ onSwitchToTree }) {
       pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
       if (raycaster.ray.intersectPlane(groundPlane, hitPoint)) {
+        pointerActive = true
         lastTargetX = hitPoint.x
         lastTargetZ = hitPoint.z
-        aimRing.position.set(hitPoint.x, 0.06, hitPoint.z)
+        aimRing.position.set(hitPoint.x, 0.07, hitPoint.z)
         aimRing.visible = true
       }
     }
@@ -570,11 +947,13 @@ export function SnowArena({ onSwitchToTree }) {
       keys.add(k)
       if (k === ' ' && localPlayer && localPlayer.y <= 0.02) {
         e.preventDefault()
-        localPlayer.vy = 8.6
+        localPlayer.vy = 8.9
         localPlayer.char.playAnim('jump', { loop: false, speed: 1.25 })
         snowAudio.playJump()
       } else if (k === 'b') {
         advanceBuildSnowman()
+      } else if (k === 'v') {
+        handleToggleDayMode()
       } else if (['1', '2', '3', '4'].includes(k)) {
         const em = EMOTES[Number(k) - 1]
         if (em) apiRef.current?.sendEmote(`${em.emoji} ${em.label}`)
@@ -593,9 +972,12 @@ export function SnowArena({ onSwitchToTree }) {
     const onPointerDown = (e) => {
       if (!localPlayer) return
       if (e.button === 2) { rightDrag = true; lastDragX = e.clientX; return }
+      // Prevent accidental throw right after clicking build HUD button
+      if (performance.now() - lastBuildActionAt < 180) return
       updateAim(e.clientX, e.clientY)
       charging = true
       chargeStart = performance.now()
+      lastSentCharge = -1
       localPlayer.char.chargeBall.visible = true
     }
     const onPointerUp = (e) => {
@@ -605,8 +987,15 @@ export function SnowArena({ onSwitchToTree }) {
       localPlayer.char.chargeBall.visible = false
       const pct = Math.min(1, (performance.now() - chargeStart) / 650)
       setChargePct(0)
+      lastSentCharge = -1
       updateAim(e.clientX, e.clientY)
-      throwToward(lastTargetX, lastTargetZ, pct)
+      // In rapid mode, shots already stream continuously while held
+      if (powerupState?.type?.id !== 'rapid' || pct < 0.18) {
+        throwToward(lastTargetX, lastTargetZ, pct)
+      }
+    }
+    const onWheel = (e) => {
+      zoomFactor = Math.max(0.62, Math.min(1.42, zoomFactor + Math.sign(e.deltaY) * 0.08))
     }
     const onContext = (e) => e.preventDefault()
     const onResize = () => {
@@ -622,6 +1011,7 @@ export function SnowArena({ onSwitchToTree }) {
     window.addEventListener('resize', onResize)
     dom.addEventListener('pointermove', onPointerMove)
     dom.addEventListener('pointerdown', onPointerDown)
+    dom.addEventListener('wheel', onWheel, { passive: true })
     window.addEventListener('pointerup', onPointerUp)
     dom.addEventListener('contextmenu', onContext)
 
@@ -630,12 +1020,12 @@ export function SnowArena({ onSwitchToTree }) {
       cancelBuild: clearBuildPreview,
       jump: () => {
         if (localPlayer && localPlayer.y <= 0.02) {
-          localPlayer.vy = 8.6
+          localPlayer.vy = 8.9
           localPlayer.char.playAnim('jump', { loop: false, speed: 1.25 })
           snowAudio.playJump()
         }
       },
-      throwBtn: () => autoThrowAtNearest(0.28),
+      throwBtn: () => autoThrowAtNearest(0.3),
       sendEmote: (text) => {
         if (!localPlayer) return
         snowAudio.playEmote()
@@ -663,35 +1053,89 @@ export function SnowArena({ onSwitchToTree }) {
       },
     }
 
-    // --- Load ALL Kenney CC0 3D Holiday & Character GLB Assets! ---
+    // --- Load Cached Kenney CC0 3D Holiday & Character GLB Assets! ---
     loadSnowAssets((pct) => {
       if (!disposed) setLoadingPct(Math.max(8, pct))
     }).then((loaded) => {
       if (disposed) return
       assets = loaded
 
-      // 1. Centerpiece Decorated Snowy Christmas Tree + real wrapped gifts!
-      const plazaTree = instantiateProp(assets, 'tree-decorated-snow', { targetHeight: 9.2 })
+      // 1. Centerpiece Decorated Snowy Christmas Tree + Twinkling Spiraling Fairy Lights + Star Halo!
+      const treeH = 9.6
+      const plazaTree = instantiateProp(assets, 'tree-decorated-snow', { targetHeight: treeH })
       scene.add(plazaTree)
-      const treeGlow = new T.PointLight('#ffe094', 28, 22, 1.45)
-      treeGlow.position.set(0, 4.4, 0)
-      scene.add(treeGlow)
+      treeGlowLight = new T.PointLight('#ffd980', 42, 28, 1.4)
+      treeGlowLight.position.set(0, 4.8, 0)
+      scene.add(treeGlowLight)
 
+      // Spiral twinkling fairy light bulbs draped cleanly around tree silhouette
+      const bulbColors = ['#ffe28a', '#ff5f6f', '#72e6ff', '#ffd166', '#fffef5', '#7fffc4']
+      const bulbGeo = new T.SphereGeometry(0.115, 8, 8)
+      const bulbCount = 52
+      for (let i = 0; i < bulbCount; i++) {
+        const t = i / (bulbCount - 1)
+        const y = 1.65 + t * (treeH - 2.65)
+        const coneR = 2.48 * Math.pow(1 - t * 0.88, 0.94) + 0.14
+        const a = t * Math.PI * 2 * 5.2
+        const col = bulbColors[i % bulbColors.length]
+        const mat = new T.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: 2.0,
+          roughness: 0.15,
+        })
+        const b = new T.Mesh(bulbGeo, mat)
+        b.position.set(Math.cos(a) * coneR, y, Math.sin(a) * coneR)
+        scene.add(b)
+        fairyBulbs.push({ mat, phase: i * 0.65 })
+      }
+
+      // Radiant Soft Additive Halo centered directly on the real Kenney tree star topper
+      const starHaloMat = new T.SpriteMaterial({
+        map: warmGlowTex,
+        color: '#ffe294',
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: T.AdditiveBlending,
+      })
+      treeStarHalo = new T.Sprite(starHaloMat)
+      treeStarHalo.position.set(0, treeH - 0.35, 0)
+      treeStarHalo.scale.set(4.4, 4.4, 1)
+      scene.add(treeStarHalo)
+
+      // Ring of real Kenney wrapped presents snugly beneath tree canopy
       const giftKeys = ['present-a-cube', 'present-a-rectangle', 'present-b-cube', 'present-b-round']
       for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2 + 0.12
+        const a = (i / 14) * Math.PI * 2 + 0.14
         const d = 2.05 + (i % 2) * 0.72
-        const g = instantiateProp(assets, giftKeys[i % giftKeys.length], { targetHeight: 0.65 + (i % 3) * 0.14 })
+        const g = instantiateProp(assets, giftKeys[i % giftKeys.length], { targetHeight: 0.64 + (i % 3) * 0.14 })
         g.position.set(Math.cos(a) * d, 0, Math.sin(a) * d)
         g.rotation.y = i * 0.85
         scene.add(g)
       }
 
-      // 2. Real 3-Car Kenney Holiday Train circling TRAIN_RADIUS = 5.4!
+      // 2. Real 3-Car Kenney Holiday Train circling TRAIN_RADIUS = 7.4 with glowing golden headlamp!
       train = createHolidayTrain(assets)
+      trainLampLight = new T.PointLight('#ffdf96', 14, 11, 1.55)
+      trainLampLight.position.set(0, 0.95, 1.45)
+      train.loco.add(trainLampLight)
+      trainLampSprite = new T.Sprite(
+        new T.SpriteMaterial({
+          map: warmGlowTex,
+          color: '#ffe4a2',
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        })
+      )
+      trainLampSprite.position.set(0, 0.88, (train.loco.userData?.length || 1.8) * 0.5 + 0.08)
+      trainLampSprite.scale.set(1.9, 1.9, 1)
+      train.loco.add(trainLampSprite)
       scene.add(train.loco, train.tender, train.wagon)
 
-      // 3. Real Snow Forts (snow-bunker.glb) & Snowball Piles (snow-pile.glb)!
+      // 3. Real Snow Forts & Snowball Piles (matching constants.js collision radii!)
       BUNKER_SPOTS.forEach((b) => {
         const fort = instantiateProp(assets, 'snow-bunker', { targetHeight: 0.92 })
         fort.position.set(b.x, 0, b.z)
@@ -699,89 +1143,91 @@ export function SnowArena({ onSwitchToTree }) {
         scene.add(fort)
       })
       SNOW_MOUND_SPOTS.forEach((m, idx) => {
-        const pile = instantiateProp(assets, 'snow-pile', { targetHeight: 0.7 + (idx % 2) * 0.25 })
+        const pile = instantiateProp(assets, 'snow-pile', { targetHeight: 0.72 + (idx % 2) * 0.22 })
         pile.position.set(m.x, 0, m.z)
         pile.rotation.y = idx * 1.1
         scene.add(pile)
       })
 
-      // 4. Outer Festive Props: Reindeer, Sled, Gingerbread Men, Nutcracker, Candy Canes, Benches, Lanterns!
-      const propsList = [
-        { k: 'reindeer', x: -3.2, z: -7.8, r: 0.6, h: 1.9 },
-        { k: 'reindeer', x: 3.6, z: -8.1, r: -0.5, h: 1.75 },
-        { k: 'sled', x: 0.2, z: -8.6, r: 0.1, h: 0.95 },
-        { k: 'nutcracker', x: -12.5, z: -11.5, r: 0.6, h: 2.0 },
-        { k: 'nutcracker', x: 12.6, z: -10.8, r: -0.6, h: 2.0 },
-        { k: 'gingerbread-man', x: -9.5, z: 7.4, r: 2.1, h: 1.05 },
-        { k: 'gingerbread-man', x: 9.8, z: 8.1, r: -2.2, h: 1.05 },
-        { k: 'candy-cane-red', x: -7.6, z: 0.8, r: 0.2, h: 1.85 },
-        { k: 'candy-cane-green', x: 7.6, z: -0.8, r: -0.3, h: 1.85 },
-        { k: 'bench', x: -8.4, z: -8.2, r: 0.78, h: 1.05 },
-        { k: 'bench', x: 8.8, z: 11.2, r: -2.1, h: 1.05 },
-      ]
-      propsList.forEach(({ k, x, z, r, h }) => {
+      // 4. Non-overlapping Outer Festive Props (gingerbread facing camera, reindeer+sled behind tree!)
+      FESTIVE_PROPS.forEach(({ k, x, z, r, h }) => {
         const p = instantiateProp(assets, k, { targetHeight: h })
         p.position.set(x, 0, z)
         p.rotation.y = r
         scene.add(p)
       })
 
-      // Outer Lamp Posts safely outside train track (r >= 7.8!)
-      const safeLamps = [
-        { x: -7.8, z: 0 }, { x: 7.8, z: 0 }, { x: 0, z: 7.8 }, { x: 0, z: -7.6 },
-        { x: -12, z: -9.5 }, { x: 12.5, z: -12.5 }, { x: -12.5, z: 9.5 }, { x: 12.8, z: 9.5 },
-      ]
-      safeLamps.forEach((l) => {
-        const lamp = instantiateProp(assets, 'lantern', { targetHeight: 3.4 })
+      // 6 Outer Lamp Posts (LAMP_SPOTS) with warm golden glow halos & snow-pool PointLights!
+      LAMP_SPOTS.forEach((l) => {
+        const lamp = instantiateProp(assets, 'lantern', { targetHeight: 3.45 })
         lamp.position.set(l.x, 0, l.z)
         scene.add(lamp)
+
         const orb = new T.Mesh(
-          new T.SphereGeometry(0.18, 10, 8),
-          new T.MeshBasicMaterial({ color: '#ffeaad' })
+          new T.SphereGeometry(0.19, 10, 8),
+          new T.MeshBasicMaterial({ color: '#fff1bc' })
         )
-        orb.position.set(l.x, 3.05, l.z)
+        orb.position.set(l.x, 3.06, l.z)
         scene.add(orb)
+
+        const haloMat = new T.SpriteMaterial({
+          map: warmGlowTex,
+          color: '#ffd480',
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          blending: T.AdditiveBlending,
+        })
+        const halo = new T.Sprite(haloMat)
+        halo.position.set(l.x, 3.06, l.z)
+        halo.scale.set(3.2, 3.2, 1)
+        scene.add(halo)
+        lanternHalos.push(haloMat)
+
+        const light = new T.PointLight('#ffbe64', 11.5, 13.5, 1.55)
+        light.position.set(l.x, 3.0, l.z)
+        scene.add(light)
+        lanternLights.push(light)
       })
 
-      // 5. Snowy Pine Forest Ring (tree-snow-a / b / c!)
+      // 5. Lush Snowy Pine Forest Perimeter
       const pineKeys = ['tree-snow-a', 'tree-snow-b', 'tree-snow-c']
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2 + (i % 3) * 0.06
-        const r = WORLD_RADIUS + 1.5 + (i % 4) * 3.0
-        const tree = instantiateProp(assets, pineKeys[i % 3], { targetHeight: 4.8 + (i % 5) * 1.15 })
+      for (let i = 0; i < 40; i++) {
+        const a = (i / 40) * Math.PI * 2 + (i % 3) * 0.05
+        const r = WORLD_RADIUS + 1.2 + (i % 4) * 3.1
+        const tree = instantiateProp(assets, pineKeys[i % 3], { targetHeight: 4.9 + (i % 5) * 1.25 })
         tree.position.set(Math.cos(a) * r, 0, Math.sin(a) * r)
         tree.rotation.y = i * 1.3
         scene.add(tree)
       }
 
-      // 6. Seed 3 adorable Kenney snowmen around the plaza!
-      addSnowman({ id: 'seed-sm-1', x: -5.4, z: 6.2, scale: 1.05, rot: 0.45 })
-      addSnowman({ id: 'seed-sm-2', x: 5.8, z: 5.8, scale: 0.96, rot: -0.45 })
-      addSnowman({ id: 'seed-sm-3', x: -0.4, z: -11.4, scale: 1.15, rot: 0.08 })
+      // 6. Preset Asymmetric Top-Hat Snowmen from constants.js
+      SEED_SNOWMEN.forEach((s) => addSnowman(s))
 
-      // 7. Spawn Local Player Character (real animated Kenney Mini-Character!)
+      // 7. Spawn Local Player at (0, 12.8) facing straight at the Christmas Tree!
       localPlayer = {
         id: localIdRef.current,
-        x: startX, z: startZ, y: 0, vy: 0, rot: Math.PI,
-        stepDist: 0, hitTimer: 0, emoteTimer: 0,
+        x: startX, z: startZ, y: 0, vy: 0, vx: 0, vz: 0, rot: Math.PI,
+        stepDist: 0, hitTimer: 0, spinTimer: 0, emoteTimer: 0,
         char: createKenneyCharacter(assets, profileRef.current.charIdx, profileRef.current.name, { isSelf: true }),
       }
       localPlayer.char.root.position.set(localPlayer.x, 0, localPlayer.z)
       localPlayer.char.root.rotation.y = localPlayer.rot
       scene.add(localPlayer.char.root)
 
-      // 8. Spawn 10 Lively Autonomous AI Winter Kids!
+      // 8. Spawn 10 Lively Autonomous AI Winter Kids safely outside obstacles
       aiKids = Array.from({ length: AI_COUNT }, (_, i) => {
-        const ang = (i / AI_COUNT) * Math.PI * 2 + 0.3
-        const dist = 8.4 + (i % 3) * 4.8
+        const ang = (i / AI_COUNT) * Math.PI * 2 + 0.35
+        const dist = 11.2 + (i % 3) * 4.1
+        const safe = resolveWithProps(Math.cos(ang) * dist, Math.sin(ang) * dist, 0.7)
         const charIdx = (i + 1) % CHAR_OPTIONS.length
         const name = AI_NAMES[i % AI_NAMES.length]
         const ent = {
           id: `ai-${i}`, name, charIdx, score: 0,
-          x: Math.cos(ang) * dist, z: Math.sin(ang) * dist, y: 0, rot: rand(0, Math.PI * 2),
-          targetX: rand(-16, 16), targetZ: rand(-16, 16),
-          nextThink: rand(0.6, 2.6), nextThrow: rand(1.4, 4.2),
-          hitTimer: 0, stepDist: 0, emoteTimer: 0,
+          x: safe.x, z: safe.z, y: 0, rot: rand(0, Math.PI * 2),
+          targetX: rand(-18, 18), targetZ: rand(-18, 18),
+          nextThink: rand(0.6, 2.6), nextThrow: rand(1.8, 4.8),
+          hitTimer: 0, spinTimer: 0, stepDist: 0, emoteTimer: 0,
           char: createKenneyCharacter(assets, charIdx, name, { isSelf: false, isReal: false }),
         }
         ent.char.root.position.set(ent.x, 0, ent.z)
@@ -798,6 +1244,18 @@ export function SnowArena({ onSwitchToTree }) {
     let lastTs = performance.now()
     let elapsed = 0
     let steamTick = 0
+    let chimneyTick = 0
+    let dayBlend = dayModeRef.current === 'day' ? 1 : 0
+    const nightBg = new T.Color('#132242')
+    const dayBg = new T.Color('#b6d6f4')
+    const nightFog = new T.Color('#1d2e50')
+    const dayFog = new T.Color('#cce2f7')
+    const nightHemiSky = new T.Color('#a8ccff')
+    const dayHemiSky = new T.Color('#eef7ff')
+    const nightHemiGnd = new T.Color('#3a4e76')
+    const dayHemiGnd = new T.Color('#a2c1dc')
+    const nightSun = new T.Color('#d8eaff')
+    const daySun = new T.Color('#fff4de')
 
     const frame = (ts) => {
       rafId = requestAnimationFrame(frame)
@@ -806,27 +1264,168 @@ export function SnowArena({ onSwitchToTree }) {
       elapsed += dt
       skyMat.uniforms.uTime.value = elapsed
 
-      // Choo-choo Holiday Train circling TRAIN_RADIUS = 5.4!
-      if (train) {
-        const ang = elapsed * 0.42
-        const placeCar = (car, offsetArc) => {
-          const a = ang - offsetArc
-          car.position.set(Math.cos(a) * TRAIN_RADIUS, 0, Math.sin(a) * TRAIN_RADIUS)
-          // Tangent forward direction (+Z matches nose in assets.js!)
-          car.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a))
+      // Smooth Day ↔ Night Atmospheric Transition
+      const targetDay = dayModeRef.current === 'day' ? 1 : 0
+      dayBlend += (targetDay - dayBlend) * Math.min(1, dt * 3.5)
+      skyMat.uniforms.uDay.value = dayBlend
+      scene.background.lerpColors(nightBg, dayBg, dayBlend)
+      scene.fog.color.lerpColors(nightFog, dayFog, dayBlend)
+      scene.fog.density = 0.0082 - dayBlend * 0.0018
+      hemiLight.color.lerpColors(nightHemiSky, dayHemiSky, dayBlend)
+      hemiLight.groundColor.lerpColors(nightHemiGnd, dayHemiGnd, dayBlend)
+      hemiLight.intensity = 0.96 + dayBlend * 0.34
+      sun.color.lerpColors(nightSun, daySun, dayBlend)
+      sun.intensity = 1.02 + dayBlend * 0.68
+      warmFill.intensity = 0.34 * (1 - dayBlend * 0.7)
+      starMat.opacity = Math.max(0, (1 - dayBlend) * 0.92)
+      moon.visible = dayBlend < 0.85
+      moonHaloMat.opacity = (1 - dayBlend) * 0.62
+      renderer.toneMappingExposure = 1.12 - dayBlend * 0.04
+
+      const nightFactor = 1 - dayBlend * 0.68
+      for (const hm of lanternHalos) hm.opacity = 0.85 * nightFactor
+      for (const ll of lanternLights) ll.intensity = 11.5 * nightFactor
+      if (treeGlowLight) treeGlowLight.intensity = (42 + (elapsed < feverEndAt ? 14 : 0)) * nightFactor
+      if (treeStarHalo) treeStarHalo.material.opacity = (0.85 + Math.sin(elapsed * 3.5) * 0.14) * (1 - dayBlend * 0.5)
+      if (trainLampLight) trainLampLight.intensity = 14 * nightFactor
+      if (trainLampSprite) trainLampSprite.material.opacity = 0.85 * nightFactor
+
+      // Twinkling spiraling Christmas tree lights
+      for (const fb of fairyBulbs) {
+        fb.mat.emissiveIntensity = (1.5 + Math.sin(elapsed * 3.2 + fb.phase) * 0.95) * (0.65 + 0.55 * (1 - dayBlend))
+      }
+
+      // Gently drifting crystal snowflakes
+      for (const fs of floatingSnowflakes) {
+        fs.obj.position.y = fs.baseY + Math.sin(elapsed * 1.2 + fs.phase) * 0.35
+        fs.obj.rotation.y += dt * 0.6
+      }
+
+      // Golden Fever Mode Cycle!
+      const isFever = elapsed < feverEndAt
+      skyMat.uniforms.uFever.value += ((isFever ? 1 : 0) - skyMat.uniforms.uFever.value) * Math.min(1, dt * 3.0)
+      if (!isFever && elapsed >= nextFeverAt) {
+        feverEndAt = elapsed + 12
+        nextFeverAt = elapsed + 52
+        setFeverTime(true)
+        snowAudio.playVictory()
+        showToast('✨ 金星狂热时间开始！12 秒内全部得分 x2！', 3200)
+        spawnFirework(0, 12.2, 0)
+      } else if (isFever && elapsed - lastFireworkAt > 1.8) {
+        lastFireworkAt = elapsed
+        spawnFirework(rand(-10, 10), rand(10.5, 14.5), rand(-8, 6))
+      } else if (feverEndAt > 0 && elapsed >= feverEndAt) {
+        feverEndAt = 0
+        setFeverTime(false)
+      }
+      snowMat.color.set(isFever ? '#fff2b0' : '#ffffff')
+
+      // Sky Mystery Gift Power-Up Drops!
+      if (assets && elapsed >= nextDropAt) {
+        nextDropAt = elapsed + 11.5
+        spawnPowerupDrop()
+      }
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const pu = powerups[i]
+        pu.life -= dt
+        if (!pu.landed) {
+          pu.y = Math.max(0, pu.y - 2.6 * dt)
+          pu.box.position.y = pu.y
+          pu.box.rotation.y += dt * 0.9
+          if (pu.y <= 0.02) {
+            pu.landed = true
+            pu.chute.visible = false
+            pu.ropes.visible = false
+            spawnBurst(pu.x, 0.4, pu.z, 10, 3.2, 'gold')
+          }
+        } else {
+          pu.box.position.y = 0.14 + Math.sin(elapsed * 4 + i) * 0.12
+          pu.box.rotation.y += dt * 1.6
         }
-        placeCar(train.loco, 0)
-        placeCar(train.tender, 0.37)
-        placeCar(train.wagon, 0.74)
-        steamTick += dt
-        if (steamTick > 0.22) {
-          steamTick = 0
-          spawnBurst(train.loco.position.x, 1.55, train.loco.position.z, 1, 0.9)
+        pu.beacon.scale.setScalar(0.95 + Math.sin(elapsed * 5 + i) * 0.12)
+        pu.beaconMat.opacity = pu.life < 4 ? Math.abs(Math.sin(elapsed * 12)) * 0.7 : 0.62
+
+        let picked = false
+        if (localPlayer && pu.y < 1.9 && Math.hypot(localPlayer.x - pu.x, localPlayer.z - pu.z) < 1.55) {
+          picked = true
+          powerupState = { type: pu.type, expiresAt: elapsed + pu.type.duration }
+          setActivePowerup({
+            id: pu.type.id,
+            label: pu.type.label,
+            emoji: pu.type.emoji,
+            color: pu.type.color,
+            rem: pu.type.duration,
+          })
+          spawnPopup(pu.x, 1.9, pu.z, `${pu.type.emoji} ${pu.type.label}!`, pu.type.color)
+          spawnBurst(pu.x, 0.9, pu.z, 22, 5.2, 'gold')
+          snowAudio.playVictory()
+          showToast(`🎁 获得道具「${pu.type.emoji} ${pu.type.label}」（${pu.type.duration}秒）`)
+        }
+        if (picked || pu.life <= 0) {
+          scene.remove(pu.box, pu.beacon)
+          pu.beaconMat.dispose()
+          pu.haloMat.dispose()
+          powerups.splice(i, 1)
         }
       }
 
-      if (keys.has('q')) camYaw += 1.6 * dt
-      if (keys.has('e')) camYaw -= 1.6 * dt
+      // Active Power-Up Countdown Sync (~10Hz while active)
+      if (powerupState) {
+        const rem = powerupState.expiresAt - elapsed
+        if (rem <= 0) {
+          powerupState = null
+          setActivePowerup(null)
+        } else if (ts - lastPowerupHudSync > 100) {
+          lastPowerupHudSync = ts
+          setActivePowerup({
+            id: powerupState.type.id,
+            label: powerupState.type.label,
+            emoji: powerupState.type.emoji,
+            color: powerupState.type.color,
+            rem,
+          })
+        }
+      }
+
+      // Choo-choo Holiday Train circling TRAIN_RADIUS = 7.4 with exact coupling offsets!
+      if (train) {
+        const ang = elapsed * 0.34
+        const placeCar = (car, offsetDist) => {
+          const a = ang - offsetDist / TRAIN_RADIUS
+          car.position.set(Math.cos(a) * TRAIN_RADIUS, 0, Math.sin(a) * TRAIN_RADIUS)
+          car.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a))
+        }
+        placeCar(train.loco, 0)
+        placeCar(train.tender, Math.abs(train.tender.userData?.couplingOffset || 2.1))
+        placeCar(train.wagon, Math.abs(train.wagon.userData?.couplingOffset || 4.1))
+        steamTick += dt
+        if (steamTick > 0.24) {
+          steamTick = 0
+          spawnBurst(train.loco.position.x, 1.56, train.loco.position.z, 1, 0.7, 'smoke', 1.0)
+        }
+      }
+
+      // Cozy rising cabin chimney smoke puffs
+      chimneyTick += dt
+      if (chimneyTick > 0.52) {
+        chimneyTick = 0
+        const ch = chimneyPositions[Math.floor(elapsed * 2) % chimneyPositions.length]
+        if (ch) spawnBurst(ch.x, ch.y, ch.z, 1, 0.5, 'smoke', 1.15)
+      }
+
+      if (keys.has('q')) camYaw += 1.65 * dt
+      if (keys.has('e')) camYaw -= 1.65 * dt
+
+      // Rapid-fire power-up auto-stream while holding left-click
+      if (charging && localPlayer && powerupState?.type?.id === 'rapid') {
+        rapidCooldown -= dt
+        if (rapidCooldown <= 0) {
+          rapidCooldown = 0.14
+          throwToward(lastTargetX, lastTargetZ, 0.24)
+        }
+      } else {
+        rapidCooldown = 0
+      }
 
       if (localPlayer) {
         let moveX = 0
@@ -842,9 +1441,11 @@ export function SnowArena({ onSwitchToTree }) {
         const len = Math.hypot(moveX, moveZ)
         const sprint = keys.has('shift')
         const onIce = isOnPond(localPlayer.x, localPlayer.z)
-        const baseSpd = (sprint ? 11.4 : 7.5) * (onIce ? 1.32 : 1.0)
-        let curSpeed = 0
+        const speedBoost = powerupState?.type?.id === 'speed' ? 1.45 : 1.0
+        const baseSpd = (sprint ? 11.6 : 7.8) * (onIce ? 1.36 : 1.0) * speedBoost
 
+        let desiredVX = 0
+        let desiredVZ = 0
         if (len > 0.08) {
           const nx = moveX / Math.max(1, len)
           const nz = moveZ / Math.max(1, len)
@@ -852,19 +1453,35 @@ export function SnowArena({ onSwitchToTree }) {
           const sin = Math.sin(camYaw)
           const wx = nx * cos + nz * sin
           const wz = -nx * sin + nz * cos
-          curSpeed = baseSpd * Math.min(1, len)
-          const next = resolveObstacles(localPlayer.x + wx * curSpeed * dt, localPlayer.z + wz * curSpeed * dt)
+          const mag = baseSpd * Math.min(1, len)
+          desiredVX = wx * mag
+          desiredVZ = wz * mag
+          localPlayer.rot = lerpAngle(localPlayer.rot, Math.atan2(wx, wz), Math.min(1, dt * 14))
+        }
+
+        // Smooth glide drift momentum on the frozen ice pond!
+        const accel = onIce ? 3.2 : 18.0
+        localPlayer.vx += (desiredVX - localPlayer.vx) * Math.min(1, dt * accel)
+        localPlayer.vz += (desiredVZ - localPlayer.vz) * Math.min(1, dt * accel)
+        const curSpeed = Math.hypot(localPlayer.vx, localPlayer.vz)
+        if (curSpeed > 0.05) {
+          const next = resolveWithProps(localPlayer.x + localPlayer.vx * dt, localPlayer.z + localPlayer.vz * dt, 0.56)
           const moved = Math.hypot(next.x - localPlayer.x, next.z - localPlayer.z)
           localPlayer.x = next.x
           localPlayer.z = next.z
-          localPlayer.rot = Math.atan2(wx, wz)
           localPlayer.stepDist += moved
 
-          if (localPlayer.y <= 0.02 && localPlayer.stepDist > 0.55) {
+          if (localPlayer.y <= 0.02 && localPlayer.stepDist > (onIce ? 0.42 : 0.55)) {
             localPlayer.stepDist = 0
-            trail.stamp(localPlayer.x, localPlayer.z, onIce ? 0.2 : 0.45, onIce ? 0.14 : 0.58)
+            trail.stamp(localPlayer.x, localPlayer.z, onIce ? 0.18 : 0.46, onIce ? 0.12 : 0.56)
             snowAudio.playStep(sprint)
-            if (sprint) spawnBurst(localPlayer.x, 0.15, localPlayer.z, 2, 2.0)
+            if (powerupState?.type?.id === 'speed') {
+              spawnBurst(localPlayer.x, 0.18, localPlayer.z, 2, 2.2, pick(['gold', 'ice', 'mint', 'pink']))
+            } else if (onIce) {
+              spawnBurst(localPlayer.x, 0.12, localPlayer.z, 2, 1.8, 'ice', 0.75)
+            } else if (sprint) {
+              spawnBurst(localPlayer.x, 0.15, localPlayer.z, 2, 2.0)
+            }
           }
         }
 
@@ -873,17 +1490,22 @@ export function SnowArena({ onSwitchToTree }) {
         if (localPlayer.y < 0) { localPlayer.y = 0; localPlayer.vy = 0 }
 
         localPlayer.char.root.position.set(localPlayer.x, localPlayer.y, localPlayer.z)
-        localPlayer.char.root.rotation.y = localPlayer.rot
+        if (localPlayer.spinTimer > 0) {
+          localPlayer.spinTimer = Math.max(0, localPlayer.spinTimer - dt)
+          localPlayer.char.root.rotation.y = localPlayer.rot + localPlayer.spinTimer * 12
+        } else {
+          localPlayer.char.root.rotation.y = localPlayer.rot
+        }
 
-        // Drive authentic Kenney skeletal animation clips!
+        // Authentic Kenney Skeletal Clips
         if (localPlayer.hitTimer > 0) {
           localPlayer.hitTimer = Math.max(0, localPlayer.hitTimer - dt)
         } else if (localPlayer.y > 0.08) {
           localPlayer.char.playAnim('jump')
-        } else if (buildState.step > 0 && curSpeed > 0.4) {
+        } else if (buildState.step > 0 && curSpeed > 0.45) {
           localPlayer.char.playAnim('holding-both', { speed: 1.2 })
-        } else if (curSpeed > 0.4) {
-          localPlayer.char.playAnim(sprint ? 'sprint' : 'walk', { speed: sprint ? 1.2 : 1.0 })
+        } else if (curSpeed > 0.45) {
+          localPlayer.char.playAnim(sprint || speedBoost > 1 ? 'sprint' : 'walk', { speed: sprint || speedBoost > 1 ? 1.28 : 1.0 })
         } else {
           localPlayer.char.playAnim('idle')
         }
@@ -896,21 +1518,57 @@ export function SnowArena({ onSwitchToTree }) {
 
         if (charging) {
           const pct = Math.min(1, (performance.now() - chargeStart) / 650)
-          setChargePct(pct * 100)
+          const rounded = Math.round(pct * 100)
+          if (Math.abs(rounded - lastSentCharge) >= 2 || rounded === 100) {
+            lastSentCharge = rounded
+            setChargePct(rounded)
+          }
           localPlayer.char.chargeBall.scale.setScalar(0.8 + pct * 1.45)
         }
 
-        if (buildState.step > 0) {
-          const bx = localPlayer.x + Math.sin(localPlayer.rot) * (buildState.radius + 0.9)
-          const bz = localPlayer.z + Math.cos(localPlayer.rot) * (buildState.radius + 0.9)
+        // Update Bold Dotted Parabolic Aim Arc whenever cursor aims on snow!
+        if (pointerActive && buildState.step === 0) {
+          const pct = charging ? Math.min(1, (performance.now() - chargeStart) / 650) : 0.25
+          const b = computeBallistics(lastTargetX, lastTargetZ, pct, powerupState?.type?.id === 'mega')
+          const puId = powerupState?.type?.id || ''
+          const dotColor = puId === 'mega' ? '#ff9848' : puId === 'triple' ? '#6ce0ff' : puId === 'rapid' ? '#ff7098' : charging && pct > 0.6 ? '#ffbe4f' : '#ffd859'
+          arcDotMat.color.set(dotColor)
+          arcDotMat.opacity = charging ? 0.94 : 0.66
+          aimRingMat.color.set(dotColor)
+          aimRingMat.opacity = charging ? 0.96 : 0.72
+          for (let i = 0; i < ARC_DOT_COUNT; i++) {
+            const frac = (i + 1) / (ARC_DOT_COUNT + 1)
+            const t = frac * b.flightTime
+            const ax = b.startX0 + b.vx * t
+            const ay = b.startY0 + b.vy * t - 0.5 * 20 * t * t
+            const az = b.startZ0 + b.vz * t
+            const d = arcDots[i]
+            d.position.set(ax, Math.max(0.12, ay), az)
+            d.scale.setScalar(charging ? 1.05 + Math.sin(elapsed * 9 - i * 0.5) * 0.2 : 0.8)
+            d.visible = true
+          }
+        } else {
+          for (const d of arcDots) d.visible = false
+        }
+
+        if (buildState.step > 0 && buildState.step < 3) {
+          const bx = localPlayer.x + Math.sin(localPlayer.rot) * (buildState.radius + 0.95)
+          const bz = localPlayer.z + Math.cos(localPlayer.rot) * (buildState.radius + 0.95)
           if (curSpeed > 0.5) {
-            const maxR = buildState.step === 1 ? 1.0 : buildState.step === 2 ? 0.74 : 0.5
-            buildState.radius = Math.min(maxR, buildState.radius + curSpeed * dt * 0.06)
-            rollingBall.rotation.x += curSpeed * dt * 1.4
-            trail.stamp(bx, bz, buildState.radius * 1.1, 0.65)
+            const maxR = buildState.step === 1 ? 1.02 : 0.72
+            buildState.radius = Math.min(maxR, buildState.radius + curSpeed * dt * 0.068)
+            rollingBall.rotation.x += curSpeed * dt * 1.45
+            trail.stamp(bx, bz, buildState.radius * 1.15, 0.7)
+            if (Math.random() < 0.28) spawnBurst(bx, 0.16, bz, 1, 1.8)
           }
           rollingBall.scale.setScalar(buildState.radius)
           rollingBall.position.set(bx, buildState.radius * 0.85, bz)
+          rollingBall.visible = true
+        } else {
+          rollingBall.visible = false
+        }
+        if (buildState.previewGhost) {
+          buildState.previewGhost.position.y = Math.sin(elapsed * 3.8) * 0.06
         }
 
         net.sendState({
@@ -923,15 +1581,27 @@ export function SnowArena({ onSwitchToTree }) {
           score: localScore,
         })
 
-        // Smooth Follow Camera
-        const camDist = container.clientWidth < 760 ? 15.8 : 13.8
-        const camH = container.clientWidth < 760 ? 9.8 : 8.2
+        // Smooth Follow Camera with Wheel Zoom & Micro Screen Shake!
+        const baseDist = container.clientWidth < 760 ? 21.5 : 19.6
+        const baseH = container.clientWidth < 760 ? 12.4 : 10.6
+        const camDist = baseDist * zoomFactor
+        const camH = baseH * (0.72 + zoomFactor * 0.28)
         const desiredX = localPlayer.x + Math.sin(camYaw) * camDist
         const desiredZ = localPlayer.z + Math.cos(camYaw) * camDist
         camera.position.x += (desiredX - camera.position.x) * Math.min(1, dt * 6)
         camera.position.z += (desiredZ - camera.position.z) * Math.min(1, dt * 6)
         camera.position.y += (camH - camera.position.y) * Math.min(1, dt * 6)
-        camera.lookAt(localPlayer.x, 1.35, localPlayer.z)
+
+        if (shakeIntensity > 0.005) {
+          shakeIntensity = Math.max(0, shakeIntensity - dt * 2.2)
+          camera.position.x += (Math.random() - 0.5) * shakeIntensity * 0.75
+          camera.position.y += (Math.random() - 0.5) * shakeIntensity * 0.55
+        }
+        camera.lookAt(
+          localPlayer.x - Math.sin(camYaw) * 2.8,
+          2.45,
+          localPlayer.z - Math.cos(camYaw) * 2.8
+        )
       }
 
       // Remote Online Players
@@ -942,14 +1612,15 @@ export function SnowArena({ onSwitchToTree }) {
         rp.x += ddx * Math.min(1, dt * 10)
         rp.z += ddz * Math.min(1, dt * 10)
         rp.y += (rp.ty - rp.y) * Math.min(1, dt * 10)
-        rp.rot += (rp.trot - rp.rot) * Math.min(1, dt * 10)
+        rp.rot = lerpAngle(rp.rot, rp.trot, Math.min(1, dt * 10))
         rp.stepDist += Math.hypot(ddx, ddz)
         if (rp.stepDist > 0.55) {
           rp.stepDist = 0
           trail.stamp(rp.x, rp.z, 0.42, 0.5)
         }
         rp.char.root.position.set(rp.x, rp.y, rp.z)
-        rp.char.root.rotation.y = rp.rot
+        rp.char.root.rotation.y = rp.spinTimer > 0 ? rp.rot + rp.spinTimer * 12 : rp.rot
+        if (rp.spinTimer > 0) rp.spinTimer = Math.max(0, rp.spinTimer - dt)
         rp.char.playAnim(spd > 0.45 ? (spd > 9 ? 'sprint' : 'walk') : 'idle')
         rp.char.update(dt)
         if (rp.emoteTimer > 0) {
@@ -963,19 +1634,20 @@ export function SnowArena({ onSwitchToTree }) {
         ai.nextThink -= dt
         if (ai.nextThink <= 0) {
           ai.nextThink = rand(1.6, 3.8)
-          ai.targetX = rand(-22, 22)
-          ai.targetZ = rand(-22, 22)
+          const cand = resolveWithProps(rand(-22, 22), rand(-22, 22), 0.7)
+          ai.targetX = cand.x
+          ai.targetZ = cand.z
         }
         const dx = ai.targetX - ai.x
         const dz = ai.targetZ - ai.z
         const dist = Math.hypot(dx, dz)
         let aiSpd = 0
         if (dist > 1.2) {
-          aiSpd = 4.6
-          const next = resolveObstacles(ai.x + (dx / dist) * aiSpd * dt, ai.z + (dz / dist) * aiSpd * dt)
+          aiSpd = isOnPond(ai.x, ai.z) ? 5.9 : 4.5
+          const next = resolveWithProps(ai.x + (dx / dist) * aiSpd * dt, ai.z + (dz / dist) * aiSpd * dt, 0.6)
           ai.x = next.x
           ai.z = next.z
-          ai.rot = Math.atan2(dx, dz)
+          ai.rot = lerpAngle(ai.rot, Math.atan2(dx, dz), Math.min(1, dt * 8))
           ai.stepDist += aiSpd * dt
           if (ai.stepDist > 0.72) {
             ai.stepDist = 0
@@ -983,7 +1655,12 @@ export function SnowArena({ onSwitchToTree }) {
           }
         }
         ai.char.root.position.set(ai.x, ai.y, ai.z)
-        ai.char.root.rotation.y = ai.rot
+        if (ai.spinTimer > 0) {
+          ai.spinTimer = Math.max(0, ai.spinTimer - dt)
+          ai.char.root.rotation.y = ai.rot + ai.spinTimer * 12
+        } else {
+          ai.char.root.rotation.y = ai.rot
+        }
         if (ai.hitTimer > 0) {
           ai.hitTimer = Math.max(0, ai.hitTimer - dt)
         } else {
@@ -993,7 +1670,7 @@ export function SnowArena({ onSwitchToTree }) {
 
         ai.nextThrow -= dt
         if (ai.nextThrow <= 0 && localPlayer) {
-          ai.nextThrow = rand(2.5, 5.4)
+          ai.nextThrow = rand(2.9, 6.2)
           const pool = [localPlayer, ...aiKids.filter((k) => k.id !== ai.id)]
           const tgt = pick(pool)
           const td = Math.hypot(tgt.x - ai.x, tgt.z - ai.z)
@@ -1005,9 +1682,9 @@ export function SnowArena({ onSwitchToTree }) {
             spawnProjectile({
               ownerId: ai.id, isLocal: false,
               x: ai.x, y: 1.2, z: ai.z,
-              vx: ux * (td / ft) + rand(-0.6, 0.6),
+              vx: ux * (td / ft) + rand(-0.7, 0.7),
               vy: (0.7 - 1.2 + 0.5 * 20 * ft * ft) / ft,
-              vz: uz * (td / ft) + rand(-0.6, 0.6),
+              vz: uz * (td / ft) + rand(-0.7, 0.7),
               radius: 0.2, mega: false,
             })
             if (Math.random() < 0.22) {
@@ -1023,7 +1700,7 @@ export function SnowArena({ onSwitchToTree }) {
         }
       }
 
-      // Snowball Projectiles & Collision
+      // Snowball Projectiles, Flight Trails, Bunker Cover & Hit Juice!
       for (let i = projectiles.length - 1; i >= 0; i--) {
         const p = projectiles[i]
         p.life -= dt
@@ -1033,37 +1710,79 @@ export function SnowArena({ onSwitchToTree }) {
         p.z += p.vz * dt
         p.mesh.position.set(p.x, p.y, p.z)
 
+        p.trailTick += dt
+        if (p.trailTick > 0.042) {
+          p.trailTick = 0
+          const tone = p.mega ? 'gold' : p.style === 'rapid' ? 'pink' : p.style === 'triple' ? 'ice' : 'snow'
+          spawnBurst(p.x, p.y, p.z, 1, 0.35, tone, p.mega ? 1.15 : 0.65)
+        }
+
         let hit = false
-        const targets = [...aiKids, ...Array.from(remotePlayers.values()), ...(localPlayer ? [localPlayer] : [])]
-        for (const tgt of targets) {
-          if (tgt.id === p.ownerId) continue
-          const dXZ = Math.hypot(p.x - tgt.x, p.z - tgt.z)
-          if (dXZ < 0.72 + p.radius && p.y > tgt.y && p.y < tgt.y + 1.85) {
-            hit = true
-            tgt.hitTimer = 0.6
-            tgt.char.playAnim('emote-yes', { loop: false, speed: 1.8 })
-            spawnBurst(p.x, p.y, p.z, p.mega ? 24 : 12, p.mega ? 6.2 : 4.2)
-            if (p.isLocal) {
-              const nowMs = performance.now()
-              localCombo = nowMs - lastHitAt < 4500 ? localCombo + 1 : 1
-              lastHitAt = nowMs
-              const pts = p.mega ? 2 : 1
-              localScore += pts
-              setScore(localScore)
-              setCombo(localCombo)
-              snowAudio.playHit(p.mega, localCombo)
-              if (localCombo === 3) snowAudio.playVictory()
-              rebuildLeaderboard()
-              showToast(p.mega ? `💥 大雪球暴击 ${tgt.name || '雪友'}！+${pts}` : `❄️ 命中 ${tgt.name || '雪友'}！+${pts}`)
-            } else {
-              const aiShooter = aiKids.find((k) => k.id === p.ownerId)
-              if (aiShooter) {
-                aiShooter.score = (aiShooter.score || 0) + 1
-                rebuildLeaderboard()
-              }
-              if (localPlayer && tgt.id === localPlayer.id) snowAudio.playHit(false, 1)
+        // Check bunker cover collision first (real tactical snow forts!)
+        if (p.y < 1.05) {
+          for (const bk of BUNKER_SPOTS) {
+            if (Math.hypot(p.x - bk.x, p.z - bk.z) < 1.48 + p.radius) {
+              hit = true
+              spawnBurst(p.x, Math.max(0.45, p.y), p.z, 10, 3.4)
+              break
             }
-            break
+          }
+        }
+
+        if (!hit) {
+          const targets = [...aiKids, ...Array.from(remotePlayers.values()), ...(localPlayer ? [localPlayer] : [])]
+          for (const tgt of targets) {
+            if (tgt.id === p.ownerId) continue
+            const dXZ = Math.hypot(p.x - tgt.x, p.z - tgt.z)
+            if (dXZ < 0.85 + p.radius && p.y > tgt.y && p.y < tgt.y + 1.95) {
+              hit = true
+              tgt.hitTimer = 0.7
+              tgt.spinTimer = p.mega ? 0.65 : 0.42
+              tgt.char.playAnim('die', { loop: false, speed: 2.2 })
+
+              // Playful knockback impulse!
+              const kLen = Math.hypot(p.vx, p.vz) || 1
+              const kb = p.mega ? 1.15 : 0.48
+              const pushed = resolveWithProps(tgt.x + (p.vx / kLen) * kb, tgt.z + (p.vz / kLen) * kb, 0.55)
+              tgt.x = pushed.x
+              tgt.z = pushed.z
+
+              spawnBurst(p.x, p.y, p.z, p.mega ? 26 : 14, p.mega ? 6.4 : 4.5, p.mega ? 'gold' : 'snow')
+              if (p.isLocal) {
+                const nowMs = performance.now()
+                localCombo = nowMs - lastHitAt < 4500 ? localCombo + 1 : 1
+                lastHitAt = nowMs
+                const feverMul = elapsed < feverEndAt ? 2 : 1
+                const pts = (p.mega ? 2 : 1) * feverMul
+                localScore += pts
+                setScore(localScore)
+                setCombo(localCombo)
+                shakeIntensity = Math.min(0.65, shakeIntensity + (p.mega ? 0.45 : 0.2))
+                snowAudio.playHit(p.mega, localCombo)
+                if (localCombo === 3) snowAudio.playVictory()
+                rebuildLeaderboard()
+                const popText = p.mega
+                  ? `暴击 +${pts}!`
+                  : localCombo >= 3
+                  ? `连击 ×${localCombo} +${pts}`
+                  : feverMul > 1
+                  ? `狂热 +${pts}!`
+                  : `+${pts}`
+                spawnPopup(tgt.x, tgt.y + 2.35, tgt.z, popText, p.mega ? '#ffaa55' : feverMul > 1 ? '#ffe47a' : '#8ee6ff')
+              } else {
+                // Balanced AI scoring (~20% chance on hit so leaderboard stays fun & competitive!)
+                const aiShooter = aiKids.find((k) => k.id === p.ownerId)
+                if (aiShooter && Math.random() < 0.2) {
+                  aiShooter.score = (aiShooter.score || 0) + 1
+                  rebuildLeaderboard()
+                }
+                if (localPlayer && tgt.id === localPlayer.id) {
+                  shakeIntensity = Math.min(0.45, shakeIntensity + 0.25)
+                  snowAudio.playHit(false, 1)
+                }
+              }
+              break
+            }
           }
         }
 
@@ -1071,7 +1790,7 @@ export function SnowArena({ onSwitchToTree }) {
           for (const { data, obj } of snowmen.values()) {
             if (Math.hypot(p.x - data.x, p.z - data.z) < (data.scale ?? 1) * 0.95 + p.radius && p.y < 2.8) {
               hit = true
-              obj.wobble = 0.6
+              obj.wobble = 0.72
               spawnBurst(p.x, p.y, p.z, 12, 3.6)
               break
             }
@@ -1088,41 +1807,70 @@ export function SnowArena({ onSwitchToTree }) {
         }
       }
 
+      // Project Floating 3D Score Popups into Screen Space (~30Hz only when active)
+      if (popupsRaw.length > 0 && ts - lastPopupSync > 32) {
+        lastPopupSync = ts
+        const w = container.clientWidth
+        const h = container.clientHeight
+        const projected = []
+        for (let i = popupsRaw.length - 1; i >= 0; i--) {
+          const pop = popupsRaw[i]
+          pop.age += 0.032
+          if (pop.age >= pop.dur) {
+            popupsRaw.splice(i, 1)
+            continue
+          }
+          projVec.set(pop.wx, pop.wy + pop.age * 1.85, pop.wz).project(camera)
+          if (projVec.z >= -1 && projVec.z <= 1) {
+            projected.push({
+              id: pop.id,
+              x: (projVec.x * 0.5 + 0.5) * w,
+              y: (-projVec.y * 0.5 + 0.5) * h,
+              text: pop.text,
+              color: pop.color,
+            })
+          }
+        }
+        setFloatingPopups(projected)
+      }
+
       // Snowman wobble spring physics
       for (const { obj } of snowmen.values()) {
         if (obj.wobble > 0.01) {
           obj.wobble = Math.max(0, obj.wobble - dt * 1.4)
-          obj.tiltGroup.rotation.z = Math.sin(elapsed * 26) * obj.wobble * 0.22
+          obj.tiltGroup.rotation.z = Math.sin(elapsed * 26) * obj.wobble * 0.24
         } else {
           obj.tiltGroup.rotation.z = 0
         }
       }
 
-      // Snow splatter bursts
+      // Burst / Smoke / Firework Particles
       for (let i = bursts.length - 1; i >= 0; i--) {
         const b = bursts[i]
-        b.userData.life -= dt
-        b.userData.vy -= 12 * dt
-        b.position.x += b.userData.vx * dt
-        b.position.y += b.userData.vy * dt
-        b.position.z += b.userData.vz * dt
-        b.scale.setScalar(Math.max(0.01, b.userData.life * 1.35))
-        if (b.userData.life <= 0 || b.position.y < 0) {
+        const ud = b.userData
+        ud.life -= dt
+        ud.vy -= ud.gravity * dt
+        b.position.x += ud.vx * dt
+        b.position.y += ud.vy * dt
+        b.position.z += ud.vz * dt
+        const ratio = Math.max(0.01, ud.life / ud.maxLife)
+        b.scale.setScalar(ratio * ud.scaleMul * 1.25)
+        if (ud.life <= 0 || b.position.y < -0.1) {
           scene.remove(b)
           bursts.splice(i, 1)
         }
       }
 
-      // Falling snow
+      // Soft Falling Snow
       const sp = snowGeo.attributes.position.array
       for (let i = 0; i < snowCount; i++) {
         const idx = i * 3
         sp[idx + 1] -= snowSpeed[i] * dt
-        sp[idx] += Math.sin(elapsed * 0.7 + i) * 0.012
+        sp[idx] += Math.sin(elapsed * 0.72 + i) * 0.014
         if (sp[idx + 1] < 0) {
-          sp[idx + 1] = 28
-          sp[idx] = rand(-46, 46)
-          sp[idx + 2] = rand(-46, 46)
+          sp[idx + 1] = 30
+          sp[idx] = rand(-48, 48)
+          sp[idx + 2] = rand(-48, 48)
         }
       }
       snowGeo.attributes.position.needsUpdate = true
@@ -1142,8 +1890,33 @@ export function SnowArena({ onSwitchToTree }) {
       window.removeEventListener('resize', onResize)
       dom.removeEventListener('pointermove', onPointerMove)
       dom.removeEventListener('pointerdown', onPointerDown)
+      dom.removeEventListener('wheel', onWheel)
       window.removeEventListener('pointerup', onPointerUp)
       dom.removeEventListener('contextmenu', onContext)
+      clearBuildPreview()
+      softSnowTex.dispose()
+      warmGlowTex.dispose()
+      skyGeo.dispose()
+      skyMat.dispose()
+      starGeo.dispose()
+      starMat.dispose()
+      moonHaloMat.dispose()
+      snowGeo.dispose()
+      snowMat.dispose()
+      arcDotGeo.dispose()
+      arcDotMat.dispose()
+      aimRingMat.dispose()
+      chuteGeo.dispose()
+      beaconGeo.dispose()
+      ropeGeo.dispose()
+      ropeMat.dispose()
+      ballGeo.dispose()
+      ballMat.dispose()
+      megaBallMat.dispose()
+      rapidBallMat.dispose()
+      tripleBallMat.dispose()
+      puffGeo.dispose()
+      Object.values(puffMats).forEach((m) => m.dispose())
       renderer.dispose()
       trail.texture.dispose()
     }
@@ -1179,8 +1952,9 @@ export function SnowArena({ onSwitchToTree }) {
       <audio ref={bgmRef} src={`${import.meta.env.BASE_URL}audio/silent-night-music-box.mp3`} loop preload="none" />
       <div ref={mountRef} className="snow-arena-canvas" />
       <SnowHud
-        viewMode="arena"
+        viewMode="snow"
         onSwitchToTree={onSwitchToTree}
+        onOpenTreeWish={onSwitchToTree}
         profile={profile}
         charOptions={CHAR_OPTIONS}
         onUpdateProfile={handleUpdateProfile}
@@ -1190,6 +1964,12 @@ export function SnowArena({ onSwitchToTree }) {
         score={score}
         combo={combo}
         leaderboard={leaderboard}
+        myRank={myRank}
+        dayMode={dayMode}
+        onToggleDayMode={handleToggleDayMode}
+        activePowerup={activePowerup}
+        feverTime={feverTime}
+        floatingPopups={floatingPopups}
         muted={muted}
         onToggleMute={() => setMuted((v) => !v)}
         musicPlaying={musicPlaying}

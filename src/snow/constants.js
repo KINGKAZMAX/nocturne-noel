@@ -4,7 +4,7 @@ export const MAX_SNOWMEN = 28
 export const AI_COUNT = 10
 export const DEFAULT_ROOM = 'snow-plaza-public'
 export const APP_ID = 'kingkazmax-nocturne-snowfight-v1'
-export const TRAIN_RADIUS = 5.4
+export const TRAIN_RADIUS = 7.4
 
 export const CHAR_OPTIONS = [
   { id: 'girl-a', file: 'character-female-a.glb', label: '小红帽', color: '#d64550' },
@@ -44,41 +44,59 @@ export const EMOTES = [
   { id: 'merry', label: '圣诞快乐', emoji: '🎄' },
 ]
 
+export const POWERUP_TYPES = [
+  { id: 'triple', label: '三连雪球', emoji: '❄️', color: '#6fd3ff', duration: 9 },
+  { id: 'mega', label: '巨无霸球', emoji: '⛄', color: '#ff9d5c', duration: 8 },
+  { id: 'speed', label: '极速冰鞋', emoji: '⚡', color: '#7ff0b8', duration: 10 },
+  { id: 'rapid', label: '雪球连发', emoji: '🔥', color: '#ff6f8e', duration: 7 },
+]
+
+// 4 Nordic cabins at outer corners (r ≈ 24.9–25.6m), all facing plaza center (0, 0)
 export const CABIN_SPOTS = [
-  { x: -16, z: -15, rot: 0.72, roof: '#8f2c36', wall: '#d8c3a5' },
-  { x: 16, z: -14, rot: -0.78, roof: '#255c4d', wall: '#e2d1b8' },
-  { x: -19, z: 12, rot: 2.2, roof: '#a14d36', wall: '#d5bea0' },
-  { x: 18, z: 13, rot: -2.18, roof: '#3b4e73', wall: '#e0d5c5' },
+  { x: -17.6, z: -17.8, rot: Math.round(Math.atan2(17.6, 17.8) * 100) / 100, roof: '#8f2c36', wall: '#d8c3a5' },
+  { x: 18.2, z: -17.8, rot: Math.round(Math.atan2(-18.2, 17.8) * 100) / 100, roof: '#255c4d', wall: '#e2d1b8' },
+  { x: -19.2, z: 17.0, rot: Math.round(Math.atan2(19.2, -17.0) * 100) / 100, roof: '#a14d36', wall: '#d5bea0' },
+  { x: 18.4, z: 16.8, rot: Math.round(Math.atan2(-18.4, -16.8) * 100) / 100, roof: '#3b4e73', wall: '#e0d5c5' },
 ]
 
+// 6 snow bunkers (r ≈ 14.9–15.8m), facing center, leaving (0, 12.8) -> (0, 0) sightline wide open
 export const BUNKER_SPOTS = [
-  { x: -5.6, z: -11.4, rot: 0.46, r: 1.15 },
-  { x: 6.2, z: -13.6, rot: -0.43, r: 1.15 },
-  { x: 14.2, z: 4.4, rot: -1.87, r: 1.15 },
-  { x: 4.8, z: 11.8, rot: -2.76, r: 1.15 },
-  { x: -6.8, z: 11.2, rot: 2.6, r: 1.15 },
-  { x: -13.8, z: -3.6, rot: 1.32, r: 1.15 },
+  { x: -7.8, z: -13.6, rot: Math.round(Math.atan2(7.8, 13.6) * 100) / 100, r: 1.55 },
+  { x: 7.4, z: -13.8, rot: Math.round(Math.atan2(-7.4, 13.8) * 100) / 100, r: 1.55 },
+  { x: 14.8, z: 5.4, rot: Math.round(Math.atan2(-14.8, -5.4) * 100) / 100, r: 1.55 },
+  { x: 5.8, z: 13.8, rot: Math.round(Math.atan2(-5.8, -13.8) * 100) / 100, r: 1.55 },
+  { x: -6.0, z: 14.2, rot: Math.round(Math.atan2(6.0, -14.2) * 100) / 100, r: 1.55 },
+  { x: -14.8, z: -2.2, rot: Math.round(Math.atan2(14.8, 2.2) * 100) / 100, r: 1.55 },
 ]
 
+// 5 snow mounds (r ≈ 16.4–17.6m) in open clearings away from pond, lamps, bunkers & snowmen
 export const SNOW_MOUND_SPOTS = [
-  { x: -6.5, z: -4.5, r: 2.2 },
-  { x: 6.8, z: -3.2, r: 2.1 },
-  { x: -7.2, z: 6.4, r: 2.4 },
-  { x: 7.4, z: 5.8, r: 2.2 },
-  { x: 0.5, z: -10.5, r: 2.5 },
-  { x: -12.5, z: 1.5, r: 2.3 },
-  { x: 12.2, z: 0.8, r: 2.3 },
+  { x: 0.4, z: -17.6, r: 1.55 },
+  { x: -15.4, z: 5.6, r: 1.55 },
+  { x: -13.8, z: -10.0, r: 1.55 },
+  { x: 12.2, z: 12.2, r: 1.55 },
+  { x: -12.2, z: 12.6, r: 1.55 },
 ]
 
-export const ICE_POND = { x: 10.5, z: -6.5, rx: 5.4, rz: 4.0 }
+// 3 asymmetric preset top-hat snowmen (clear of train track, bunkers, mounds, pond, sled & lamps)
+export const SEED_SNOWMEN = [
+  { id: 'seed-sm-1', x: -10.6, z: 7.4, scale: 1.04, rot: 0.56 },
+  { id: 'seed-sm-2', x: 10.0, z: 3.7, scale: 0.92, rot: -0.72 },
+  { id: 'seed-sm-3', x: -0.2, z: -12.2, scale: 1.15, rot: 0.14 },
+]
+
+export const ICE_POND = { x: 13.8, z: -3.5, rx: 5.8, rz: 4.2 }
 
 export const TREE_COLLIDER = { x: 0, z: 0, r: 2.3 }
 
+// 6 outer ring lamp posts (r = 10.2m), keeping spawn sightline (0, 12.8) -> (0, 0) & ice pond clear
 export const LAMP_SPOTS = [
-  { x: -5.2, z: 0 }, { x: 5.2, z: 0 },
-  { x: 0, z: -5.5 }, { x: 0, z: 5.5 },
-  { x: -11, z: -9 }, { x: 11, z: -11 },
-  { x: -12, z: 9 }, { x: 12, z: 9 },
+  { x: 7.58, z: 6.83 },
+  { x: -5.41, z: 8.65 },
+  { x: -9.9, z: 2.47 },
+  { x: -9.01, z: -4.79 },
+  { x: -6.0, z: -8.25 },
+  { x: 6.56, z: -7.81 },
 ]
 
 export function clampToArena(x, z, pad = 1.4) {
@@ -91,41 +109,47 @@ export function clampToArena(x, z, pad = 1.4) {
   return { x, z }
 }
 
+function pushCircle(nx, nz, cx, cz, minDist, factor = 1.0) {
+  const dx = nx - cx
+  const dz = nz - cz
+  const d = Math.hypot(dx, dz)
+  if (d < minDist) {
+    if (d > 0.0001) {
+      const push = (minDist - d) * factor
+      return [nx + (dx / d) * push, nz + (dz / d) * push]
+    }
+    return [cx, cz + minDist * factor]
+  }
+  return [nx, nz]
+}
+
 export function resolveObstacles(x, z, radius = 0.55) {
   let nx = x
   let nz = z
-  // Central Christmas tree
-  const tx = nx - TREE_COLLIDER.x
-  const tz = nz - TREE_COLLIDER.z
-  const td = Math.hypot(tx, tz)
-  const tr = TREE_COLLIDER.r + radius
-  if (td < tr && td > 0.0001) {
-    nx = TREE_COLLIDER.x + (tx / td) * tr
-    nz = TREE_COLLIDER.z + (tz / td) * tr
-  }
-  // Cabins (approximate circle collider)
+
+  // Central Christmas tree (firm collider)
+  ;[nx, nz] = pushCircle(nx, nz, TREE_COLLIDER.x, TREE_COLLIDER.z, TREE_COLLIDER.r + radius, 1.0)
+
+  // Cabins (firm collider covering walls, snow skirt & porch steps)
   for (const c of CABIN_SPOTS) {
-    const dx = nx - c.x
-    const dz = nz - c.z
-    const d = Math.hypot(dx, dz)
-    const cr = 3.1 + radius
-    if (d < cr && d > 0.0001) {
-      nx = c.x + (dx / d) * cr
-      nz = c.z + (dz / d) * cr
-    }
+    ;[nx, nz] = pushCircle(nx, nz, c.x, c.z, 3.5 + radius, 1.0)
   }
-  // Snow bunkers (soft small-radius cover blocker)
+
+  // Snow bunkers (soft push-out so characters never sink half-way in)
   for (const b of BUNKER_SPOTS) {
-    const dx = nx - b.x
-    const dz = nz - b.z
-    const d = Math.hypot(dx, dz)
-    const br = (b.r ?? 1.15) + radius
-    if (d < br && d > 0.0001) {
-      const push = (br - d) * 0.72
-      nx += (dx / d) * push
-      nz += (dz / d) * push
-    }
+    ;[nx, nz] = pushCircle(nx, nz, b.x, b.z, (b.r ?? 1.55) + radius, 0.82)
   }
+
+  // Snow mounds (soft push-out)
+  for (const m of SNOW_MOUND_SPOTS) {
+    ;[nx, nz] = pushCircle(nx, nz, m.x, m.z, (m.r ?? 1.55) + radius, 0.82)
+  }
+
+  // Preset top-hat snowmen (soft push-out)
+  for (const s of SEED_SNOWMEN) {
+    ;[nx, nz] = pushCircle(nx, nz, s.x, s.z, 0.92 * (s.scale ?? 1) + radius, 0.82)
+  }
+
   return clampToArena(nx, nz, radius + 0.8)
 }
 
