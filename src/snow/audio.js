@@ -7,15 +7,19 @@ class SnowAudio {
 
   ensure() {
     if (this.muted || typeof window === 'undefined') return null
-    if (!this.ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext
-      if (!AC) return null
-      this.ctx = new AC()
+    try {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext
+        if (!AC) return null
+        this.ctx = new AC()
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {})
+      }
+      return this.ctx
+    } catch {
+      return null
     }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {})
-    }
-    return this.ctx
   }
 
   setMuted(m) {
@@ -363,6 +367,251 @@ class SnowAudio {
       osc.stop(t + 0.36)
     })
     this.playKnockdown(true)
+  }
+
+  _noiseBurst(ctx, startTime, dur, { type = 'bandpass', freq = 1200, freqEnd = null, q = 1.2, vol = 0.1, decay = 0.32 } = {}) {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+    const d = buf.getChannelData(0)
+    for (let i = 0; i < len; i++) {
+      d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * decay))
+    }
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    const filter = ctx.createBiquadFilter()
+    filter.type = type
+    filter.frequency.setValueAtTime(freq, startTime)
+    if (freqEnd != null) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startTime + dur)
+    }
+    filter.Q.value = q
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(Math.max(0.001, vol), startTime)
+    g.gain.exponentialRampToValueAtTime(0.001, startTime + dur)
+    src.connect(filter)
+    filter.connect(g)
+    g.connect(ctx.destination)
+    src.start(startTime)
+  }
+
+  _tone(ctx, startTime, { type = 'sine', freq = 440, freqEnd = null, vol = 0.08, attack = 0.01, dur = 0.18 } = {}) {
+    const osc = ctx.createOscillator()
+    osc.type = type
+    osc.frequency.setValueAtTime(freq, startTime)
+    if (freqEnd != null) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), startTime + dur)
+    }
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.001, startTime)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.001, vol), startTime + Math.min(attack, dur * 0.45))
+    g.gain.exponentialRampToValueAtTime(0.001, startTime + dur)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(startTime)
+    osc.stop(startTime + dur + 0.025)
+  }
+
+  /** Cheerful Animal Crossing two-note marimba/bell chime (C6 -> G6). */
+  playPickup() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    try {
+      const t = ctx.currentTime
+      const notes = [
+        { freq: 1046.5, delay: 0, dur: 0.18, vol: 0.11 }, // C6
+        { freq: 1567.98, delay: 0.085, dur: 0.28, vol: 0.1 }, // G6
+      ]
+      for (const n of notes) {
+        const s = t + n.delay
+        // Warm woody marimba body
+        this._tone(ctx, s, { type: 'triangle', freq: n.freq, vol: n.vol, attack: 0.008, dur: n.dur })
+        // Bright bell sparkle overtone
+        this._tone(ctx, s, { type: 'sine', freq: n.freq * 2, vol: n.vol * 0.34, attack: 0.006, dur: n.dur * 0.72 })
+      }
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Distinct playful sound effect per character skill. */
+  playSkill(skillId) {
+    const ctx = this.ensure()
+    if (!ctx) return
+    try {
+      const t = ctx.currentTime
+      switch (skillId) {
+        case 'dash':
+          this._noiseBurst(ctx, t, 0.2, { type: 'bandpass', freq: 620, freqEnd: 2600, q: 1.4, vol: 0.12, decay: 0.45 })
+          this._tone(ctx, t, { type: 'sine', freq: 420, freqEnd: 980, vol: 0.08, attack: 0.015, dur: 0.17 })
+          break
+
+        case 'heal':
+          ;[698.46, 880, 1046.5, 1396.91].forEach((freq, i) => {
+            const s = t + i * 0.06
+            this._tone(ctx, s, { type: 'triangle', freq, vol: 0.075, attack: 0.014, dur: 0.34 })
+            this._tone(ctx, s, { type: 'sine', freq: freq * 2, vol: 0.03, attack: 0.01, dur: 0.24 })
+          })
+          break
+
+        case 'nova':
+          this._noiseBurst(ctx, t, 0.28, { type: 'highpass', freq: 2400, freqEnd: 5200, q: 1.0, vol: 0.085, decay: 0.35 })
+          this._tone(ctx, t, { type: 'triangle', freq: 1174.66, freqEnd: 587.33, vol: 0.09, attack: 0.008, dur: 0.24 })
+          this._tone(ctx, t + 0.03, { type: 'sine', freq: 1760, vol: 0.055, attack: 0.01, dur: 0.36 })
+          this._tone(ctx, t + 0.05, { type: 'sine', freq: 2637.02, vol: 0.038, attack: 0.01, dur: 0.32 })
+          break
+
+        case 'star-rain':
+          ;[2349.32, 2093, 1760, 1567.98, 1318.51].forEach((freq, i) => {
+            const s = t + i * 0.058
+            this._tone(ctx, s, { type: 'sine', freq, freqEnd: freq * 0.94, vol: 0.062, attack: 0.008, dur: 0.26 })
+            this._tone(ctx, s, { type: 'triangle', freq: freq * 1.5, vol: 0.022, attack: 0.006, dur: 0.14 })
+          })
+          break
+
+        case 'shield':
+          ;[698.46, 1046.5, 1567.98].forEach((freq, i) => {
+            const s = t + i * 0.028
+            this._tone(ctx, s, { type: 'sine', freq, vol: 0.065, attack: 0.035, dur: 0.44 })
+          })
+          this._noiseBurst(ctx, t, 0.22, { type: 'highpass', freq: 4400, q: 0.8, vol: 0.032, decay: 0.4 })
+          break
+
+        case 'giant-ball':
+          this._tone(ctx, t, { type: 'triangle', freq: 120, freqEnd: 340, vol: 0.13, attack: 0.025, dur: 0.26 })
+          this._tone(ctx, t + 0.05, { type: 'sine', freq: 240, freqEnd: 520, vol: 0.07, attack: 0.02, dur: 0.22 })
+          this._noiseBurst(ctx, t, 0.24, { type: 'lowpass', freq: 520, freqEnd: 920, q: 1.0, vol: 0.12, decay: 0.48 })
+          break
+
+        case 'blink':
+          this._tone(ctx, t, { type: 'sine', freq: 520, freqEnd: 1520, vol: 0.09, attack: 0.008, dur: 0.11 })
+          this._tone(ctx, t + 0.065, { type: 'triangle', freq: 1760, vol: 0.075, attack: 0.006, dur: 0.2 })
+          this._noiseBurst(ctx, t + 0.01, 0.1, { type: 'highpass', freq: 3800, q: 1.2, vol: 0.045, decay: 0.3 })
+          break
+
+        case 'slam':
+          this._tone(ctx, t, { type: 'sine', freq: 170, freqEnd: 42, vol: 0.24, attack: 0.008, dur: 0.26 })
+          this._noiseBurst(ctx, t, 0.24, { type: 'lowpass', freq: 720, freqEnd: 260, q: 0.9, vol: 0.2, decay: 0.32 })
+          this._tone(ctx, t + 0.015, { type: 'triangle', freq: 520, freqEnd: 220, vol: 0.08, attack: 0.008, dur: 0.16 })
+          break
+
+        default:
+          this._tone(ctx, t, { type: 'triangle', freq: 660, freqEnd: 990, vol: 0.08, attack: 0.01, dur: 0.18 })
+          break
+      }
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Punchy tactile weapon hit SFX by weapon kind. */
+  playWeaponHit(kind) {
+    const ctx = this.ensure()
+    if (!ctx) return
+    try {
+      const t = ctx.currentTime
+      switch (kind) {
+        case 'melee':
+          // Woody thwack + cheerful festive bell
+          this._tone(ctx, t, { type: 'triangle', freq: 260, freqEnd: 92, vol: 0.17, attack: 0.005, dur: 0.11 })
+          this._noiseBurst(ctx, t, 0.09, { type: 'bandpass', freq: 920, q: 1.8, vol: 0.14, decay: 0.26 })
+          this._tone(ctx, t + 0.01, { type: 'sine', freq: 1396.91, vol: 0.075, attack: 0.006, dur: 0.26 })
+          this._tone(ctx, t + 0.01, { type: 'sine', freq: 2793.83, vol: 0.028, attack: 0.005, dur: 0.18 })
+          break
+
+        case 'spread':
+          // Crystalline chime pew
+          this._tone(ctx, t, { type: 'triangle', freq: 1480, freqEnd: 790, vol: 0.078, attack: 0.005, dur: 0.13 })
+          this._tone(ctx, t + 0.02, { type: 'sine', freq: 1960, freqEnd: 1120, vol: 0.055, attack: 0.005, dur: 0.15 })
+          this._noiseBurst(ctx, t, 0.08, { type: 'highpass', freq: 4200, q: 1.1, vol: 0.05, decay: 0.28 })
+          break
+
+        case 'cannon':
+          // Deep confetti boom
+          this._tone(ctx, t, { type: 'sine', freq: 148, freqEnd: 36, vol: 0.26, attack: 0.006, dur: 0.26 })
+          this._noiseBurst(ctx, t, 0.24, { type: 'lowpass', freq: 980, freqEnd: 280, q: 0.8, vol: 0.2, decay: 0.34 })
+          ;[0.03, 0.065, 0.1].forEach((delay, idx) => {
+            this._tone(ctx, t + delay, { type: 'sine', freq: 1100 + idx * 320, vol: 0.032, attack: 0.004, dur: 0.09 })
+          })
+          break
+
+        case 'bomb':
+          // Sparkly festive blast
+          this._tone(ctx, t, { type: 'sine', freq: 162, freqEnd: 38, vol: 0.25, attack: 0.006, dur: 0.3 })
+          this._noiseBurst(ctx, t, 0.3, { type: 'lowpass', freq: 1600, freqEnd: 360, q: 0.7, vol: 0.22, decay: 0.33 })
+          ;[1318.5, 1760, 2093, 2637.02].forEach((freq, idx) => {
+            this._tone(ctx, t + 0.035 + idx * 0.032, { type: 'sine', freq, vol: 0.042, attack: 0.005, dur: 0.22 })
+          })
+          break
+
+        default:
+          this._tone(ctx, t, { type: 'triangle', freq: 320, freqEnd: 120, vol: 0.14, attack: 0.006, dur: 0.12 })
+          this._tone(ctx, t + 0.01, { type: 'sine', freq: 1174.66, vol: 0.05, attack: 0.006, dur: 0.16 })
+          break
+      }
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Hilarious descending cartoon slide + soft blizzard puff on KO. */
+  playKo() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    try {
+      const t = ctx.currentTime
+      const osc = ctx.createOscillator()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(980, t)
+      osc.frequency.exponentialRampToValueAtTime(640, t + 0.12)
+      osc.frequency.exponentialRampToValueAtTime(360, t + 0.28)
+      osc.frequency.exponentialRampToValueAtTime(175, t + 0.46)
+
+      // Subtle cartoon slide wobble
+      const lfo = ctx.createOscillator()
+      lfo.type = 'sine'
+      lfo.frequency.value = 14
+      const lfoGain = ctx.createGain()
+      lfoGain.gain.value = 26
+      lfo.connect(lfoGain)
+      lfoGain.connect(osc.frequency)
+
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.001, t)
+      g.gain.exponentialRampToValueAtTime(0.11, t + 0.018)
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.48)
+      osc.connect(g)
+      g.connect(ctx.destination)
+      osc.start(t)
+      lfo.start(t)
+      osc.stop(t + 0.5)
+      lfo.stop(t + 0.5)
+
+      // Comical soft bottom boop
+      this._tone(ctx, t + 0.41, { type: 'sine', freq: 190, freqEnd: 105, vol: 0.09, attack: 0.01, dur: 0.14 })
+      // Soft blizzard puff
+      this._noiseBurst(ctx, t + 0.18, 0.36, { type: 'lowpass', freq: 1150, freqEnd: 320, q: 0.8, vol: 0.12, decay: 0.38 })
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Chunky giant snowball bowling crunch + bass thump. */
+  playSteamroll() {
+    const ctx = this.ensure()
+    if (!ctx) return
+    try {
+      const t = ctx.currentTime
+      // Heavy bowling bass thump
+      this._tone(ctx, t, { type: 'sine', freq: 118, freqEnd: 32, vol: 0.28, attack: 0.008, dur: 0.28 })
+      // Chunky snow crunch bursts
+      this._noiseBurst(ctx, t, 0.26, { type: 'lowpass', freq: 680, freqEnd: 240, q: 1.0, vol: 0.24, decay: 0.34 })
+      this._noiseBurst(ctx, t + 0.06, 0.16, { type: 'bandpass', freq: 1350, q: 1.5, vol: 0.11, decay: 0.28 })
+      // Playful bowling-pin wood/bell clack
+      this._tone(ctx, t + 0.025, { type: 'triangle', freq: 784, freqEnd: 520, vol: 0.075, attack: 0.005, dur: 0.11 })
+      this._tone(ctx, t + 0.06, { type: 'sine', freq: 1046.5, freqEnd: 784, vol: 0.06, attack: 0.005, dur: 0.13 })
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
   }
 }
 

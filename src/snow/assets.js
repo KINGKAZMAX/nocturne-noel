@@ -51,6 +51,7 @@ export const HOLIDAY_FILES = [
   'wreath-decorated.glb',
   'snowflake-a.glb',
   'cabin-overhang-doorway.glb',
+  'rocks-small.glb',
 ]
 
 const CHARACTER_ANIM_NAMES = [
@@ -110,13 +111,94 @@ export const DEFAULT_PROP_HEIGHTS = {
   'wreath-decorated': 1.0,
   'snowflake-a': 0.95,
   'cabin-overhang-doorway': 2.8,
+  'rocks-small': 1.15,
 }
 
 // 1x1 transparent PNG used to short-circuit duplicate GLB colormap.png fetches
 const PLACEHOLDER_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
 
-/** Create a soft feathered circular snowflake CanvasTexture (no hard square pixels). */
+const WEAPON_VISUAL_PRESETS = {
+  'candy-cane-red': { targetHeight: 1.05, pos: [0, -0.14, 0.04], rot: [0.52, Math.PI * 0.5, -0.26] },
+  'snowflake-a': { targetHeight: 0.58, pos: [0, -0.24, 0.06], rot: [0.22, 0.35, 0.1] },
+  'present-b-round': { targetHeight: 0.55, pos: [0, -0.22, 0.08], rot: [0.1, 0.25, 0] },
+  'present-a-cube': { targetHeight: 0.52, pos: [0, -0.22, 0.08], rot: [0.12, 0.32, 0] },
+}
+
+function traceRoundRect(ctx, x, y, w, h, r) {
+  const rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5))
+  ctx.beginPath()
+  ctx.moveTo(x + rad, y)
+  ctx.lineTo(x + w - rad, y)
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad)
+  ctx.lineTo(x + w, y + h - rad)
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h)
+  ctx.lineTo(x + rad, y + h)
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad)
+  ctx.lineTo(x, y + rad)
+  ctx.quadraticCurveTo(x, y, x + rad, y)
+  ctx.closePath()
+}
+
+function drawHpBar(canvas, hp, maxHp) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const w = canvas.width
+  const h = canvas.height
+  ctx.clearRect(0, 0, w, h)
+
+  const ratio = Math.max(0, Math.min(1, maxHp > 0 ? hp / maxHp : 0))
+  const pad = 5
+  const pw = w - pad * 2
+  const ph = h - pad * 2 - 2
+  const pr = ph * 0.5
+
+  // Soft warm drop shadow under pill
+  ctx.save()
+  ctx.shadowColor = 'rgba(58, 46, 36, 0.34)'
+  ctx.shadowBlur = 6
+  ctx.shadowOffsetY = 2
+  traceRoundRect(ctx, pad, pad, pw, ph, pr)
+  ctx.fillStyle = '#fffaf0'
+  ctx.fill()
+  ctx.restore()
+
+  // Crisp cream rim
+  traceRoundRect(ctx, pad, pad, pw, ph, pr)
+  ctx.strokeStyle = 'rgba(218, 202, 178, 0.92)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
+  // Recessed pill track
+  const inset = 4
+  const ix = pad + inset
+  const iy = pad + inset
+  const iw = pw - inset * 2
+  const ih = ph - inset * 2
+  const ir = ih * 0.5
+  traceRoundRect(ctx, ix, iy, iw, ih, ir)
+  ctx.fillStyle = 'rgba(116, 98, 82, 0.22)'
+  ctx.fill()
+
+  // Smooth health fill clipped cleanly to the rounded track
+  if (hp > 0 && ratio > 0) {
+    const fillColor = ratio > 0.55 ? '#5cc5a4' : ratio > 0.28 ? '#f8d262' : '#f2786d'
+    const fw = Math.min(iw, Math.max(8, iw * ratio))
+    ctx.save()
+    traceRoundRect(ctx, ix, iy, iw, ih, ir)
+    ctx.clip()
+    traceRoundRect(ctx, ix, iy, fw, ih, ir)
+    ctx.fillStyle = fillColor
+    ctx.fill()
+    // Subtle glossy ACNH highlight across top edge
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.34)'
+    ctx.fillRect(ix, iy, fw, ih * 0.4)
+    ctx.restore()
+  }
+}
+
+/**
+ * Create a soft feathered circular snowflake CanvasTexture (no hard square pixels). */
 export function createSoftSnowTexture(size = 64) {
   const dim = Math.max(16, Math.round(Number(size) || 64))
   const canvas = document.createElement('canvas')
@@ -524,6 +606,7 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
 
   // Held charging snowball preview; hidden by default and only shown while actively charging
   const armRight = model.getObjectByName('arm-right')
+  const handReach = Math.min(0.36, Math.max(0.22, rawSize.x * 0.34))
   const ballGeo = new T.SphereGeometry(0.18 / (armRight ? charScale : 1), 14, 12)
   const ballMat = new T.MeshStandardMaterial({
     color: '#ffffff',
@@ -537,13 +620,25 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   chargeBall.visible = false
   if (armRight) {
     // Kenney character right arm extends along local -X from shoulder pivot
-    const handReach = Math.min(0.36, Math.max(0.22, rawSize.x * 0.34))
     chargeBall.position.set(-handReach, -0.01, 0.02)
     armRight.add(chargeBall)
   } else {
     chargeBall.position.set(-0.42, 0.98, 0.36)
     root.add(chargeBall)
   }
+
+  // Right-hand equipped weapon anchor scaled back into world units when mounted on scaled armRight
+  const weaponAnchor = new T.Group()
+  weaponAnchor.name = 'weapon-anchor'
+  if (armRight) {
+    weaponAnchor.position.set(-handReach, -0.01, 0.04)
+    weaponAnchor.scale.setScalar(1 / charScale)
+    armRight.add(weaponAnchor)
+  } else {
+    weaponAnchor.position.set(-0.44, 0.96, 0.38)
+    bodyPivot.add(weaponAnchor)
+  }
+  let currentWeaponKey = ''
 
   // Overhead floating name / emote bubble sprite
   let labelName = name
@@ -560,6 +655,46 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
   labelSprite.scale.set(2.8, 1.05, 1)
   labelSprite.position.y = 2.48
   root.add(labelSprite)
+
+  // Compact ACNH floating Snow-HP bar directly below labelSprite (hidden when full HP)
+  const hpCanvas = document.createElement('canvas')
+  hpCanvas.width = 256
+  hpCanvas.height = 40
+  let lastHpInt = 100
+  let lastMaxHpInt = 100
+  drawHpBar(hpCanvas, lastHpInt, lastMaxHpInt)
+  const hpTex = new T.CanvasTexture(hpCanvas)
+  hpTex.colorSpace = T.SRGBColorSpace
+  hpTex.minFilter = T.LinearFilter
+  hpTex.magFilter = T.LinearFilter
+  const hpMat = new T.SpriteMaterial({
+    map: hpTex,
+    transparent: true,
+    depthTest: false,
+  })
+  const hpBar = new T.Sprite(hpMat)
+  hpBar.name = 'hp-bar'
+  hpBar.position.y = 2.02
+  hpBar.scale.set(1.55, 0.24, 1)
+  hpBar.visible = false
+  root.add(hpBar)
+
+  // Translucent ice-crystal shield sphere (hidden by default)
+  const shieldGeo = new T.SphereGeometry(1.18, 20, 14)
+  const shieldMat = new T.MeshStandardMaterial({
+    color: '#8ee6ff',
+    emissive: '#5cc5a4',
+    emissiveIntensity: 0.55,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    side: T.DoubleSide,
+  })
+  const shieldMesh = new T.Mesh(shieldGeo, shieldMat)
+  shieldMesh.name = 'ice-shield'
+  shieldMesh.position.y = 0.96
+  shieldMesh.visible = false
+  root.add(shieldMesh)
 
   // Orbiting golden dizzy stars shown when knocked down / stunned
   const dizzyGroup = new T.Group()
@@ -634,6 +769,47 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     labelMat.needsUpdate = true
   }
 
+  const setHp = (hp, maxHp = 100, { forceShow = false } = {}) => {
+    if (disposed) return
+    const rawMax = Number(maxHp)
+    const safeMax = Math.max(1, Number.isFinite(rawMax) && rawMax > 0 ? Math.round(rawMax) : 100)
+    const rawHp = Number(hp)
+    const hpNum = Number.isFinite(rawHp) ? rawHp : safeMax
+    const safeHp = Math.max(0, Math.min(safeMax, Math.round(hpNum)))
+    hpBar.visible = hpNum < safeMax || Boolean(forceShow)
+    if (safeHp === lastHpInt && safeMax === lastMaxHpInt) return
+    lastHpInt = safeHp
+    lastMaxHpInt = safeMax
+    drawHpBar(hpCanvas, safeHp, safeMax)
+    hpTex.needsUpdate = true
+  }
+
+  const setWeaponVisual = (weaponType) => {
+    if (disposed) return
+    if (!weaponType) {
+      if (!currentWeaponKey && weaponAnchor.children.length === 0) return
+      weaponAnchor.clear()
+      currentWeaponKey = ''
+      return
+    }
+    const propKey = stripExt(weaponType.prop || '')
+    const nextKey = `${propKey}|${weaponType.id || ''}|${weaponType.color || ''}`
+    if (nextKey === currentWeaponKey) return
+    weaponAnchor.clear()
+    currentWeaponKey = nextKey
+    if (!propKey) return
+
+    const preset = WEAPON_VISUAL_PRESETS[propKey] || {
+      targetHeight: 0.55,
+      pos: [0, -0.2, 0.06],
+      rot: [0.15, 0.25, 0],
+    }
+    const propObj = instantiateProp(assets, propKey, { targetHeight: preset.targetHeight })
+    propObj.position.set(preset.pos[0], preset.pos[1], preset.pos[2])
+    propObj.rotation.set(preset.rot[0], preset.rot[1], preset.rot[2])
+    weaponAnchor.add(propObj)
+  }
+
   const dispose = () => {
     if (disposed) return
     disposed = true
@@ -643,6 +819,13 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     }
     labelMat.map?.dispose()
     labelMat.dispose()
+    hpMat.map?.dispose()
+    hpMat.dispose()
+    shieldGeo.dispose()
+    shieldMat.dispose()
+    weaponAnchor.clear()
+    weaponAnchor.parent?.remove(weaponAnchor)
+    currentWeaponKey = ''
     shadowGeo.dispose()
     shadowMat.dispose()
     if (selfRing) {
@@ -663,10 +846,15 @@ export function createKenneyCharacter(assets, charIdx, name = '', { isSelf = fal
     bodyPivot,
     dizzyGroup,
     labelSprite,
+    hpBar,
+    shieldMesh,
+    weaponAnchor,
     mixer,
     playAnim,
     update,
     setLabel,
+    setHp,
+    setWeaponVisual,
     chargeBall,
     dispose,
   }

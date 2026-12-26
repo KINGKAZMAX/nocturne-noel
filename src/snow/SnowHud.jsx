@@ -5,6 +5,7 @@ import {
   Check,
   ChevronUp,
   Copy,
+  Heart,
   Music,
   Share2,
   Snowflake,
@@ -41,6 +42,11 @@ function formatPowerupRem(rem) {
   return clamped < 10 ? `${clamped.toFixed(1)}s` : `${Math.ceil(clamped)}s`
 }
 
+function formatSkillCd(rem) {
+  if (!Number.isFinite(rem) || rem <= 0) return ''
+  return rem < 10 ? rem.toFixed(1) : String(Math.ceil(rem))
+}
+
 function sanitizeRoomName(raw) {
   return String(raw || '')
     .trim()
@@ -53,12 +59,29 @@ function getInviteUrl(room) {
   return `${base}#room=${encodeURIComponent(room)}`
 }
 
+function clampRadarPoint(dx, dz, scale, maxR = 41) {
+  const sx = dx * scale
+  const sy = dz * scale
+  const dist = Math.hypot(sx, sy)
+  if (dist > maxR && dist > 0.0001) {
+    const k = maxR / dist
+    return { x: 50 + sx * k, y: 50 + sy * k }
+  }
+  return { x: 50 + sx, y: 50 + sy }
+}
+
+function getRadarEntityClass(kind) {
+  if (kind === 'peer' || kind === 'real' || kind === 'friend' || kind === 'player') return 'is-peer'
+  if (kind === 'ai' || kind === 'enemy' || kind === 'rival' || kind === 'hostile' || kind === 'boss') return 'is-ai'
+  return 'is-npc'
+}
+
 export function SnowHud({
   profile,
   charOptions = [],
   onUpdateProfile,
   onlineInfo,
-  aiCount = 0,
+  aiCount = 12,
   snowmanCount = 0,
   score = 0,
   combo = 0,
@@ -83,11 +106,20 @@ export function SnowHud({
   onCancelBuild,
   onJump,
   onThrowBtn,
+  onThrowStart,
+  onThrowEnd,
   onEmote,
   onJoyStart,
   onJoyMove,
   onJoyEnd,
   knobRef,
+  hp = 100,
+  maxHp = 100,
+  koTimer = 0,
+  skill = null,
+  onSkill,
+  weapon = null,
+  radarData = null,
 }) {
   const [modal, setModal] = useState(null) // null | 'profile' | 'invite'
   const [lbOpen, setLbOpen] = useState(false)
@@ -101,9 +133,29 @@ export function SnowHud({
   const prevScoreRef = useRef(score)
   const composingRef = useRef(false)
   const copyTimerRef = useRef(null)
+  const lastThrowTouchRef = useRef(0)
+  const lastJumpTouchRef = useRef(0)
+  const lastSkillTouchRef = useRef(0)
+  const [throwPressed, setThrowPressed] = useState(false)
 
   const clampedLoad = Math.max(0, Math.min(100, Math.round(loadingPct ?? 100)))
   const clampedCharge = Math.max(0, Math.min(100, Math.round(chargePct ?? 0)))
+  const safeMaxHp = Number.isFinite(maxHp) && maxHp > 0 ? maxHp : 100
+  const clampedHp = Math.max(0, Math.min(safeMaxHp, Number.isFinite(hp) ? hp : safeMaxHp))
+  const hpPct = Math.round((clampedHp / safeMaxHp) * 100)
+  const hpTone = hpPct > 60 ? 'is-high' : hpPct > 30 ? 'is-mid' : 'is-low'
+  const safeKoTimer = Number.isFinite(koTimer) ? Math.max(0, koTimer) : 0
+
+  const skillRem = skill && Number.isFinite(skill.rem) ? Math.max(0, skill.rem) : 0
+  const skillCd = skill && Number.isFinite(skill.cd) && skill.cd > 0 ? skill.cd : 1
+  const skillReady = Boolean(skill) && skillRem <= 0.01
+  const skillSweepDeg = skillReady ? 0 : Math.min(360, (skillRem / skillCd) * 360)
+  const skillCdText = skillReady ? '' : formatSkillCd(skillRem)
+
+  const hasWeapon = Boolean(weapon && (weapon.id || weapon.emoji || weapon.label))
+  const weaponAmmo = hasWeapon && Number.isFinite(weapon.ammo) ? Math.max(0, Math.round(weapon.ammo)) : null
+  const weaponLowAmmo = weaponAmmo !== null && weaponAmmo <= 1
+
   const activeCharIdx = profile?.charIdx ?? profile?.paletteIdx ?? 0
   const activeChar = charOptions[activeCharIdx] || charOptions[0] || null
   const isDay = dayMode === 'day'
@@ -177,10 +229,48 @@ export function SnowHud({
   const selfRankScore = selfIdx >= 0 ? (boardList[selfIdx]?.score ?? score) : score
   const rankBadgeText = resolvedMyRank ? `#${resolvedMyRank}` : '#—'
   const buildInfo = BUILD_STEPS[buildStep] || null
+  const isRollingBuild = buildStep === 1 || buildStep === 2
   const visibleToast = toast && !(buildInfo && isBuildStepToast(toast)) ? toast : ''
   const powerupRemText = activePowerup ? formatPowerupRem(activePowerup.rem) : ''
   const safePopups = useMemo(() => (Array.isArray(floatingPopups) ? floatingPopups : []), [floatingPopups])
   const hasBannerContent = Boolean(feverTime || activePowerup || combo >= 2 || buildInfo || visibleToast)
+
+  const radarModel = useMemo(() => {
+    if (!radarData || !radarData.self) return null
+    const selfX = Number.isFinite(radarData.self.x) ? radarData.self.x : 0
+    const selfZ = Number.isFinite(radarData.self.z) ? radarData.self.z : 0
+    const selfRot = Number.isFinite(radarData.self.rot) ? radarData.self.rot : Math.PI
+    const radius = Number.isFinite(radarData.radius) && radarData.radius > 0 ? radarData.radius : 58
+    const scale = 44 / radius
+    // rot = atan2(dirX, dirZ) in Three.js world; SVG up (0,-1) rotates clockwise by 180 - deg(rot)
+    const arrowDeg = 180 - (selfRot * 180) / Math.PI
+
+    const ponds = Array.isArray(radarData.ponds)
+      ? radarData.ponds.map((p, i) => ({
+          key: `p-${i}`,
+          cx: 50 + ((Number(p?.x) || 0) - selfX) * scale,
+          cy: 50 + ((Number(p?.z) || 0) - selfZ) * scale,
+          rx: Math.max(2, (Number(p?.rx) || 4) * scale),
+          ry: Math.max(2, (Number(p?.rz) || 3) * scale),
+        }))
+      : []
+
+    const weapons = Array.isArray(radarData.weapons)
+      ? radarData.weapons.map((w, i) => {
+          const pt = clampRadarPoint((Number(w?.x) || 0) - selfX, (Number(w?.z) || 0) - selfZ, scale, 40)
+          return { key: `w-${i}`, x: pt.x, y: pt.y, color: w?.color || '#f8d262' }
+        })
+      : []
+
+    const entities = Array.isArray(radarData.entities)
+      ? radarData.entities.map((en, i) => {
+          const pt = clampRadarPoint((Number(en?.x) || 0) - selfX, (Number(en?.z) || 0) - selfZ, scale, 41)
+          return { key: `e-${i}`, x: pt.x, y: pt.y, cls: getRadarEntityClass(en?.kind) }
+        })
+      : []
+
+    return { arrowDeg, ponds, weapons, entities }
+  }, [radarData])
 
   const commitName = (raw) => {
     const cleaned = raw.trim().slice(0, 12)
@@ -226,6 +316,48 @@ export function SnowHud({
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
   }
 
+  const handleThrowTouchStart = (e) => {
+    e.preventDefault()
+    lastThrowTouchRef.current = Date.now()
+    setThrowPressed(true)
+    if (onThrowStart) onThrowStart(e)
+    else onThrowBtn?.()
+  }
+
+  const handleThrowTouchEnd = (e) => {
+    e.preventDefault()
+    lastThrowTouchRef.current = Date.now()
+    setThrowPressed(false)
+    if (onThrowEnd) onThrowEnd(e)
+  }
+
+  const handleThrowClick = () => {
+    if (Date.now() - lastThrowTouchRef.current < 450) return
+    onThrowBtn?.()
+  }
+
+  const handleJumpTouchStart = (e) => {
+    e.preventDefault()
+    lastJumpTouchRef.current = Date.now()
+    onJump?.()
+  }
+
+  const handleJumpClick = () => {
+    if (Date.now() - lastJumpTouchRef.current < 450) return
+    onJump?.()
+  }
+
+  const handleSkillTouchStart = (e) => {
+    e.preventDefault()
+    lastSkillTouchRef.current = Date.now()
+    onSkill?.()
+  }
+
+  const handleSkillClick = () => {
+    if (Date.now() - lastSkillTouchRef.current < 450) return
+    onSkill?.()
+  }
+
   const stopInputKeys = (e) => e.stopPropagation()
 
   return (
@@ -255,10 +387,13 @@ export function SnowHud({
 
       {/* Ultra-Minimal Top Bar (ACNH Cream Bubbles) */}
       <header className="snow-hud-top" data-day-mode={isDay ? 'day' : 'night'}>
-        <div className="acnh-bubble acnh-stats" aria-label={`在线 ${onlineCount} 人，AI ${aiCount} 位，雪人 ${snowmanCount} 个，得分 ${score}`}>
+        <div
+          className="acnh-bubble acnh-stats"
+          aria-label={`在线 ${onlineCount} 人，AI ${aiCount} 位，雪人 ${snowmanCount} 个，得分 ${score}，生命 ${Math.ceil(clampedHp)}/${safeMaxHp}`}
+        >
           <span className="acnh-stat" title={`在线 ${onlineCount} 人 · AI ${aiCount} 位`}>
             <span className={`acnh-dot ${onlineStatusDot}`} aria-hidden="true" />
-            <Users size={13} strokeWidth={2.6} aria-hidden="true" />
+            <Users className="acnh-users-icon" size={13} strokeWidth={2.6} aria-hidden="true" />
             <span className="snow-num">{onlineCount}</span>
           </span>
           <span className="acnh-sep" aria-hidden="true" />
@@ -274,6 +409,14 @@ export function SnowHud({
           >
             <Target size={13} strokeWidth={2.6} aria-hidden="true" />
             <span className="snow-num">{score}</span>
+          </span>
+          <span className="acnh-sep" aria-hidden="true" />
+          <span className={`acnh-hp ${hpTone}`} title={`生命 ${Math.ceil(clampedHp)} / ${safeMaxHp}`}>
+            <Heart className="acnh-hp-icon" size={12} strokeWidth={2.6} fill="currentColor" aria-hidden="true" />
+            <span className="acnh-hp-track" aria-hidden="true">
+              <span className={`acnh-hp-fill ${hpTone}`} style={{ width: `${hpPct}%` }} />
+            </span>
+            <span className="acnh-hp-num snow-num">{Math.ceil(clampedHp)}</span>
           </span>
         </div>
 
@@ -340,6 +483,60 @@ export function SnowHud({
           </button>
         </div>
       </header>
+
+      {/* Tiny ACNH Cream Radar Compass */}
+      {radarModel && (
+        <div className="acnh-radar" aria-hidden="true">
+          <svg viewBox="0 0 100 100" className="acnh-radar-svg">
+            <defs>
+              <clipPath id="acnh-radar-clip">
+                <circle cx="50" cy="50" r="46" />
+              </clipPath>
+            </defs>
+            <g clipPath="url(#acnh-radar-clip)">
+              <circle cx="50" cy="50" r="24" className="acnh-radar-ring" />
+              <line x1="50" y1="6" x2="50" y2="14" className="acnh-radar-tick" />
+              <line x1="50" y1="86" x2="50" y2="94" className="acnh-radar-tick" />
+              <line x1="6" y1="50" x2="14" y2="50" className="acnh-radar-tick" />
+              <line x1="86" y1="50" x2="94" y2="50" className="acnh-radar-tick" />
+
+              {radarModel.ponds.map((p) => (
+                <ellipse
+                  key={p.key}
+                  cx={p.cx}
+                  cy={p.cy}
+                  rx={p.rx}
+                  ry={p.ry}
+                  className="acnh-radar-pond"
+                />
+              ))}
+
+              {radarModel.weapons.map((w) => (
+                <polygon
+                  key={w.key}
+                  points={`${w.x},${w.y - 4.4} ${w.x + 4.4},${w.y} ${w.x},${w.y + 4.4} ${w.x - 4.4},${w.y}`}
+                  fill={w.color}
+                  className="acnh-radar-weapon"
+                />
+              ))}
+
+              {radarModel.entities.map((en) => (
+                <circle
+                  key={en.key}
+                  cx={en.x}
+                  cy={en.y}
+                  r={en.cls === 'is-peer' ? 3.8 : 3.2}
+                  className={`acnh-radar-dot ${en.cls}`}
+                />
+              ))}
+
+              <g transform={`translate(50 50) rotate(${radarModel.arrowDeg})`}>
+                <polygon points="0,-7.6 5.2,6 0,2.8 -5.2,6" className="acnh-radar-self" />
+              </g>
+            </g>
+          </svg>
+        </div>
+      )}
 
       {/* Tiny Collapsed Rank Pill (ACNH Cream Card on Expand) */}
       <aside className="snow-lb-wrap" aria-label="排行榜">
@@ -450,6 +647,17 @@ export function SnowHud({
         </div>
       )}
 
+      {/* KO Respawn Bubble (No Dark Blackout!) */}
+      {safeKoTimer > 0 && (
+        <div className="snow-ko-wrap" role="status" aria-live="assertive">
+          <div className="acnh-ko-bubble">
+            <span className="acnh-ko-emoji" aria-hidden="true">💫</span>
+            <span className="acnh-ko-sec snow-num">{Math.ceil(safeKoTimer)}s</span>
+            <span>后复活</span>
+          </div>
+        </div>
+      )}
+
       {/* Snowball Charge Gauge */}
       {clampedCharge > 0 && (
         <div className="snow-charge-wrap" aria-label={`蓄力 ${clampedCharge}%`}>
@@ -462,15 +670,16 @@ export function SnowHud({
       {/* Minimal Bottom HUD */}
       <div className="snow-hud-bottom">
         {/* Desktop Tiny Keycap Chip */}
-        <div className="acnh-bubble acnh-keys" aria-label="WASD 移动，Space 跳跃，左键蓄力扔球，B 堆雪人，V 换天色">
+        <div className="acnh-bubble acnh-keys" aria-label="WASD 移动，Space 跳跃，左键蓄力扔球，F 技能，B 堆雪人，V 换天色">
           <kbd>WASD</kbd>
           <kbd>Space</kbd>
           <kbd>左键</kbd>
+          <kbd>F 技能</kbd>
           <kbd>B</kbd>
           <kbd>V</kbd>
         </div>
 
-        {/* Mobile Plush Cream Joystick */}
+        {/* Mobile/Tablet Plush Cream Virtual Thumbstick */}
         <div
           className="snow-joystick"
           role="application"
@@ -484,7 +693,7 @@ export function SnowHud({
           <div ref={knobRef} className="snow-joystick-knob" />
         </div>
 
-        {/* Round Emoji Bubbles + 2 Chunky Pastel Action Pills */}
+        {/* Emotes + Ergonomic Arcade Action Cluster */}
         <div className="snow-bottom-right">
           <div className="acnh-emotes" role="group" aria-label="表情">
             {EMOTES.map((em) => (
@@ -502,44 +711,96 @@ export function SnowHud({
           </div>
 
           <div className="snow-game-btns">
-            {buildStep > 0 && (
+            {skill && (
               <button
                 type="button"
-                className="acnh-circle is-cancel"
-                aria-label="取消堆雪人"
-                onClick={onCancelBuild}
+                className={`acnh-skill-btn ${skillReady ? 'is-ready' : 'is-cd'}`}
+                style={{ '--skill-color': skill.color || '#f8d262' }}
+                title={`${skill.label || '技能'} (F)`}
+                aria-label={skillReady ? `释放技能：${skill.label || '技能'}` : `${skill.label || '技能'} 冷却 ${skillCdText} 秒`}
+                aria-disabled={!skillReady}
+                onTouchStart={handleSkillTouchStart}
+                onClick={handleSkillClick}
               >
-                <X size={15} strokeWidth={2.8} aria-hidden="true" />
+                <span className="acnh-skill-emoji" aria-hidden="true">{skill.emoji || '✨'}</span>
+                {!skillReady && (
+                  <>
+                    <span
+                      className="acnh-skill-sweep"
+                      style={{
+                        background: `conic-gradient(rgba(54, 40, 26, 0.56) ${skillSweepDeg}deg, transparent ${skillSweepDeg}deg)`,
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="acnh-skill-cd snow-num" aria-hidden="true">{skillCdText}</span>
+                  </>
+                )}
               </button>
             )}
 
-            <button
-              type="button"
-              className={`acnh-pill-btn is-build ${buildInfo ? 'is-active' : ''}`}
-              aria-label={buildInfo ? `${buildInfo.tag} ${buildInfo.label}` : '堆雪人'}
-              onClick={onBuild}
-            >
-              <span aria-hidden="true">⛄</span>
-              <span>{buildInfo ? `${buildInfo.tag}` : '堆雪人'}</span>
-            </button>
+            <div className="acnh-build-group">
+              <button
+                type="button"
+                className={`acnh-pill-btn is-build ${buildInfo ? 'is-active' : ''} ${isRollingBuild ? 'is-rolling' : ''}`}
+                aria-label={buildInfo ? `${buildInfo.tag} ${buildInfo.label}` : '堆雪人'}
+                onClick={onBuild}
+              >
+                <span aria-hidden="true">⛄</span>
+                <span>{buildInfo ? `${buildInfo.tag}` : '堆雪人'}</span>
+              </button>
+
+              {buildStep > 0 && (
+                <button
+                  type="button"
+                  className="acnh-circle is-cancel"
+                  aria-label="取消堆雪人"
+                  onClick={onCancelBuild}
+                >
+                  <X size={15} strokeWidth={2.8} aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
               className="acnh-pill-btn is-jump"
               aria-label="跳跃"
-              onClick={onJump}
+              onTouchStart={handleJumpTouchStart}
+              onClick={handleJumpClick}
             >
-              <ArrowUp size={18} strokeWidth={3} aria-hidden="true" />
+              <ArrowUp size={20} strokeWidth={3} aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              className="acnh-pill-btn is-throw"
-              aria-label="扔雪球"
-              onClick={onThrowBtn}
+              className={`acnh-pill-btn is-throw ${hasWeapon ? 'has-weapon' : ''} ${throwPressed || clampedCharge > 0 ? 'is-charging' : ''}`}
+              style={hasWeapon ? { '--wpn-color': weapon.color || '#f2786d' } : undefined}
+              aria-label={
+                hasWeapon
+                  ? `${weapon.label || '武器'}${weaponAmmo !== null ? `，剩余 ${weaponAmmo}` : ''}`
+                  : '扔雪球'
+              }
+              onTouchStart={handleThrowTouchStart}
+              onTouchEnd={handleThrowTouchEnd}
+              onTouchCancel={handleThrowTouchEnd}
+              onClick={handleThrowClick}
             >
-              <Snowflake size={15} strokeWidth={2.6} aria-hidden="true" />
-              <span>扔雪球</span>
+              {hasWeapon ? (
+                <>
+                  <span className="acnh-throw-wpn-emoji" aria-hidden="true">{weapon.emoji || '❄️'}</span>
+                  <span className="acnh-throw-label">{weapon.label || '发射'}</span>
+                  {weaponAmmo !== null && (
+                    <span className={`acnh-ammo-badge snow-num ${weaponLowAmmo ? 'is-low' : ''}`} aria-hidden="true">
+                      {weaponAmmo}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Snowflake className="acnh-throw-icon" size={18} strokeWidth={2.6} aria-hidden="true" />
+                  <span className="acnh-throw-label">扔雪球</span>
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -585,13 +846,14 @@ export function SnowHud({
               <div className="acnh-char-grid" role="radiogroup" aria-label="角色">
                 {charOptions.map((char, idx) => {
                   const selected = activeCharIdx === idx
+                  const charSkill = char?.skill || null
                   return (
                     <button
                       key={char.id ?? idx}
                       type="button"
                       role="radio"
                       aria-checked={selected}
-                      aria-label={char.label}
+                      aria-label={charSkill?.label ? `${char.label}，技能：${charSkill.label}` : char.label}
                       className={`acnh-char-card ${selected ? 'active' : ''}`}
                       onClick={() => onUpdateProfile?.({ charIdx: idx })}
                     >
@@ -601,7 +863,18 @@ export function SnowHud({
                           <span className="acnh-char-check"><Check size={10} strokeWidth={3.4} /></span>
                         )}
                       </span>
-                      <span className="acnh-char-label">{char.label}</span>
+                      <span className="acnh-char-meta">
+                        <span className="acnh-char-label">{char.label}</span>
+                        {charSkill && (charSkill.emoji || charSkill.label) && (
+                          <span
+                            className="acnh-char-skill"
+                            style={{ '--char-skill-color': charSkill.color || char.color || '#5cc5a4' }}
+                          >
+                            {charSkill.emoji && <span aria-hidden="true">{charSkill.emoji}</span>}
+                            <span>{charSkill.label}</span>
+                          </span>
+                        )}
+                      </span>
                     </button>
                   )
                 })}
