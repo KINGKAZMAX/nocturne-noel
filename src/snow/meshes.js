@@ -47,8 +47,8 @@ export function makeLabelTexture(text, { isSelf = false, isReal = false, emote =
     ctx.fillText(emote, 256, ey + eh / 2 + 2)
   }
 
-  // High-contrast name pill legible from afar against bright snow and twilight sky
-  ctx.font = '700 44px "PingFang SC", Inter, sans-serif'
+  // Cozy Animal Crossing cream / blush / mint rounded name pill!
+  ctx.font = '800 44px "Nunito", "PingFang SC", Inter, sans-serif'
   const label = isSelf ? `★ ${text}` : isReal ? `● ${text}` : text
   const tw = Math.min(476, Math.max(140, ctx.measureText(label).width + 72))
   const px = 256 - tw / 2
@@ -56,35 +56,28 @@ export function makeLabelTexture(text, { isSelf = false, isReal = false, emote =
   const ph = 70
 
   ctx.save()
-  ctx.shadowColor = 'rgba(6, 12, 26, 0.55)'
-  ctx.shadowBlur = 14
+  ctx.shadowColor = 'rgba(66, 48, 30, 0.34)'
+  ctx.shadowBlur = 12
   ctx.shadowOffsetY = 5
   ctx.fillStyle = isSelf
-    ? 'rgba(202, 46, 58, 0.96)'
+    ? 'rgba(242, 120, 109, 0.96)'
     : isReal
-    ? 'rgba(18, 122, 95, 0.95)'
-    : 'rgba(10, 19, 36, 0.86)'
+    ? 'rgba(92, 197, 164, 0.96)'
+    : 'rgba(255, 250, 236, 0.94)'
   ctx.beginPath()
   ctx.roundRect(px, py, tw, ph, 35)
   ctx.fill()
   ctx.restore()
 
-  ctx.strokeStyle = isSelf
-    ? 'rgba(255, 232, 168, 0.96)'
-    : isReal
-    ? 'rgba(188, 255, 224, 0.92)'
-    : 'rgba(218, 236, 255, 0.42)'
-  ctx.lineWidth = isSelf || isReal ? 4.5 : 3
+  ctx.strokeStyle = isSelf || isReal
+    ? 'rgba(255, 255, 255, 0.95)'
+    : 'rgba(255, 255, 255, 0.96)'
+  ctx.lineWidth = isSelf || isReal ? 5 : 4
   ctx.beginPath()
   ctx.roundRect(px, py, tw, ph, 35)
   ctx.stroke()
 
-  ctx.lineJoin = 'round'
-  ctx.miterLimit = 2
-  ctx.strokeStyle = 'rgba(6, 12, 24, 0.72)'
-  ctx.lineWidth = 7
-  ctx.strokeText(label, 256, py + ph / 2 + 2)
-  ctx.fillStyle = '#ffffff'
+  ctx.fillStyle = isSelf || isReal ? '#ffffff' : '#5b4634'
   ctx.fillText(label, 256, py + ph / 2 + 2)
   return c
 }

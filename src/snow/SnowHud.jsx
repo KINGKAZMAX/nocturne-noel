@@ -5,11 +5,9 @@ import {
   Check,
   ChevronUp,
   Copy,
-  Flame,
   Music,
   Share2,
   Snowflake,
-  Sparkles,
   Target,
   Trophy,
   User,
@@ -22,9 +20,9 @@ import { EMOTES } from './constants'
 
 const BUILD_STEPS = [
   null,
-  { tag: '1/3', label: '放下底座', tip: '移动滚大底座，按 B 放下' },
-  { tag: '2/3', label: '放下中球', tip: '滚出中球，按 B 叠到雪球上' },
-  { tag: '3/3', label: '完成雪人', tip: '放上雪人头，按 B 完成！' },
+  { tag: '1/3', label: '放底座', tip: '按 B 放下底座' },
+  { tag: '2/3', label: '叠中球', tip: '按 B 叠上中球' },
+  { tag: '3/3', label: '完成', tip: '按 B 完成雪人' },
 ]
 
 function isBuildStepToast(msg) {
@@ -109,13 +107,11 @@ export function SnowHud({
   const activeCharIdx = profile?.charIdx ?? profile?.paletteIdx ?? 0
   const activeChar = charOptions[activeCharIdx] || charOptions[0] || null
   const isDay = dayMode === 'day'
-  const dayModeAttr = isDay ? 'day' : 'night'
   const onlineCount = onlineInfo?.count ?? 1
   const rtcCount = onlineInfo?.rtcCount ?? 0
   const onlineMode = onlineInfo?.mode || 'local-ready'
   const activeRoom = roomName || onlineInfo?.roomName || 'snow-plaza-public'
 
-  // Sync draft nickname & room input when modals open or props change
   useEffect(() => {
     if (modal === 'profile') setDraftName(profile?.name || '')
   }, [modal, profile?.name])
@@ -125,86 +121,54 @@ export function SnowHud({
     setRoomError('')
   }, [activeRoom, modal])
 
-  // Pop score animation when score increments
   useEffect(() => {
-    if (score > prevScoreRef.current) {
-      setScorePopKey((k) => k + 1)
-    }
+    if (score > prevScoreRef.current) setScorePopKey((k) => k + 1)
     prevScoreRef.current = score
   }, [score])
 
-  // Keep loading overlay mounted briefly for smooth fade-out when hitting 100%
   useEffect(() => {
     if (clampedLoad < 100) {
       setShowLoader(true)
       return undefined
     }
-    const timer = window.setTimeout(() => setShowLoader(false), 620)
+    const timer = window.setTimeout(() => setShowLoader(false), 540)
     return () => window.clearTimeout(timer)
   }, [clampedLoad])
 
-  // Escape closes open modal
   useEffect(() => {
     if (!modal) return undefined
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') setModal(null)
-    }
+    const onKeyDown = (e) => { if (e.key === 'Escape') setModal(null) }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [modal])
 
-  // Clean up copy timer
   useEffect(() => () => {
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
   }, [])
 
-  // Generate crisp 160px #room=... QR code when invite modal opens
   useEffect(() => {
     if (modal !== 'invite') return undefined
     let cancelled = false
-    const inviteUrl = getInviteUrl(activeRoom)
-    QRCode.toDataURL(inviteUrl, {
-      width: 320,
+    QRCode.toDataURL(getInviteUrl(activeRoom), {
+      width: 300,
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#10243d', light: '#fffcf5' },
+      color: { dark: '#4c3b2c', light: '#fffaf0' },
     })
-      .then((dataUrl) => {
-        if (!cancelled) setQrUrl(dataUrl)
-      })
-      .catch(() => {
-        if (!cancelled) setQrUrl('')
-      })
-    return () => {
-      cancelled = true
-    }
+      .then((dataUrl) => { if (!cancelled) setQrUrl(dataUrl) })
+      .catch(() => { if (!cancelled) setQrUrl('') })
+    return () => { cancelled = true }
   }, [modal, activeRoom])
 
-  const onlineStatusMeta = useMemo(() => {
-    if (onlineMode === 'webrtc' || rtcCount > 0) {
-      return {
-        dotClass: '',
-        shortLabel: '联机',
-        detail: `WebRTC P2P 已直连 (${rtcCount || Math.max(1, onlineCount - 1)} 位跨端好友)`,
-      }
-    }
-    if (onlineMode === 'solo') {
-      return {
-        dotClass: 'is-solo',
-        shortLabel: '单人',
-        detail: '当前单人游玩，分享链接即可邀请好友',
-      }
-    }
-    return {
-      dotClass: 'is-local',
-      shortLabel: '在线',
-      detail: '同设备多标签秒同步 · 跨端 P2P 待命中',
-    }
-  }, [onlineMode, rtcCount, onlineCount])
+  const onlineStatusDot = onlineMode === 'webrtc' || rtcCount > 0
+    ? 'is-rtc'
+    : onlineMode === 'solo'
+    ? 'is-solo'
+    : ''
 
   const boardList = useMemo(() => (Array.isArray(leaderboard) ? leaderboard : []), [leaderboard])
   const topBoard = useMemo(() => boardList.slice(0, 5), [boardList])
-  const selfIdx = useMemo(() => boardList.findIndex((entry) => entry?.isSelf), [boardList])
+  const selfIdx = useMemo(() => boardList.findIndex((e) => e?.isSelf), [boardList])
   const resolvedMyRank = useMemo(() => {
     if (Number.isFinite(myRank) && myRank > 0) return Math.round(myRank)
     if (selfIdx >= 0) return selfIdx + 1
@@ -215,10 +179,7 @@ export function SnowHud({
   const buildInfo = BUILD_STEPS[buildStep] || null
   const visibleToast = toast && !(buildInfo && isBuildStepToast(toast)) ? toast : ''
   const powerupRemText = activePowerup ? formatPowerupRem(activePowerup.rem) : ''
-  const safePopups = useMemo(
-    () => (Array.isArray(floatingPopups) ? floatingPopups : []),
-    [floatingPopups],
-  )
+  const safePopups = useMemo(() => (Array.isArray(floatingPopups) ? floatingPopups : []), [floatingPopups])
   const hasBannerContent = Boolean(feverTime || activePowerup || combo >= 2 || buildInfo || visibleToast)
 
   const commitName = (raw) => {
@@ -238,7 +199,7 @@ export function SnowHud({
     e?.preventDefault()
     const clean = sanitizeRoomName(roomInput)
     if (clean.length < 2) {
-      setRoomError('请输入 2–28 位字母、数字、- 或 _')
+      setRoomError('2–28 位字母、数字、- 或 _')
       return
     }
     setRoomError('')
@@ -262,21 +223,19 @@ export function SnowHud({
     }
     setCopied(true)
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
-    copyTimerRef.current = window.setTimeout(() => setCopied(false), 2000)
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
   }
 
-  const stopInputKeys = (e) => {
-    e.stopPropagation()
-  }
+  const stopInputKeys = (e) => e.stopPropagation()
 
   return (
     <>
-      {/* 3D Projected Floating Popups (Never blocks clicks) */}
+      {/* 3D Floating Score Popups */}
       {safePopups.length > 0 && (
         <div className="snow-popups-layer" aria-hidden="true">
           {safePopups.map((popup, idx) => {
             const text = String(popup?.text ?? '')
-            const isCrit = /(暴击|连击|[x×][2-9]|!|！)/.test(text)
+            const isCrit = /(击飞|击倒|暴击|多米诺|撞飞|[x×][2-9]|!|！)/.test(text)
             return (
               <span
                 key={popup?.id ?? `${text}-${idx}`}
@@ -284,7 +243,7 @@ export function SnowHud({
                 style={{
                   left: formatPopupCoord(popup?.x),
                   top: formatPopupCoord(popup?.y),
-                  '--popup-color': popup?.color || '#ffe47a',
+                  '--popup-color': popup?.color || '#ffd95e',
                 }}
               >
                 {text}
@@ -294,116 +253,101 @@ export function SnowHud({
         </div>
       )}
 
-      {/* Top Bar */}
-      <header className={`snow-hud-top ${isDay ? 'is-day-mode' : ''}`} data-day-mode={dayModeAttr}>
-        <div className="snow-pill snow-brand-badge" aria-label="圣诞雪地大雪仗">
-          <Snowflake size={14} strokeWidth={2.4} aria-hidden="true" />
-          <span>雪地大雪仗</span>
-        </div>
-
-        <div className="snow-pill snow-stats-pill" aria-label="雪场实时状态">
-          <span className="snow-stat-item" title={onlineStatusMeta.detail}>
-            <span className={`snow-stats-dot ${onlineStatusMeta.dotClass}`} aria-hidden="true" />
-            <Users size={13} strokeWidth={2.3} aria-hidden="true" />
-            <span className="snow-stat-label">{onlineStatusMeta.shortLabel}</span>
+      {/* Ultra-Minimal Top Bar (ACNH Cream Bubbles) */}
+      <header className="snow-hud-top" data-day-mode={isDay ? 'day' : 'night'}>
+        <div className="acnh-bubble acnh-stats" aria-label={`在线 ${onlineCount} 人，AI ${aiCount} 位，雪人 ${snowmanCount} 个，得分 ${score}`}>
+          <span className="acnh-stat" title={`在线 ${onlineCount} 人 · AI ${aiCount} 位`}>
+            <span className={`acnh-dot ${onlineStatusDot}`} aria-hidden="true" />
+            <Users size={13} strokeWidth={2.6} aria-hidden="true" />
             <span className="snow-num">{onlineCount}</span>
           </span>
-          <span className="snow-stat-sep" aria-hidden="true" />
-          <span className="snow-stat-item" title={`AI 小伙伴 ${aiCount} 位`}>
-            <span aria-hidden="true">🤖</span>
-            <span className="snow-stat-label">AI</span>
-            <span className="snow-num">{aiCount}</span>
-          </span>
-          <span className="snow-stat-sep" aria-hidden="true" />
-          <span className="snow-stat-item" title={`雪场雪人 ${snowmanCount} 个`}>
-            <span aria-hidden="true">⛄</span>
+          <span className="acnh-sep" aria-hidden="true" />
+          <span className="acnh-stat" title={`雪人 ${snowmanCount} 个`}>
+            <span className="acnh-emoji" aria-hidden="true">⛄</span>
             <span className="snow-num">{snowmanCount}</span>
           </span>
-          <span className="snow-stat-sep" aria-hidden="true" />
+          <span className="acnh-sep" aria-hidden="true" />
           <span
             key={scorePopKey}
-            className={`snow-stat-item is-score ${scorePopKey > 0 ? 'is-score-pop' : ''}`}
-            title={`命中得分 ${score}`}
+            className={`acnh-stat is-score ${scorePopKey > 0 ? 'is-pop' : ''}`}
+            title={`得分 ${score}`}
           >
-            <Target size={13} strokeWidth={2.5} aria-hidden="true" />
-            <span className="snow-stat-label">命中</span>
+            <Target size={13} strokeWidth={2.6} aria-hidden="true" />
             <span className="snow-num">{score}</span>
           </span>
         </div>
 
-        <div className="snow-actions-top">
+        <div className="acnh-top-icons">
           <button
             type="button"
-            className={`snow-pill snow-icon-btn snow-day-btn ${isDay ? 'is-day' : 'is-night'}`}
-            aria-label={isDay ? '切换为暖夜雪场天色' : '切换为雪晨日光天色'}
+            className="acnh-circle"
+            aria-label={isDay ? '切换暖夜' : '切换雪晨'}
             aria-pressed={isDay}
+            title={isDay ? '暖夜 (V)' : '雪晨 (V)'}
             onClick={() => onToggleDayMode?.()}
           >
-            <span className="snow-day-emoji" aria-hidden="true">{isDay ? '☀️' : '🌙'}</span>
-            <span className="lbl-hide">{isDay ? '雪晨' : '暖夜'}</span>
+            <span aria-hidden="true">{isDay ? '☀️' : '🌙'}</span>
           </button>
 
           <button
             type="button"
-            className="snow-pill snow-icon-btn"
-            aria-label="打开换装与昵称设置"
+            className="acnh-circle"
+            aria-label="换装与昵称"
+            title={profile?.name || '换装'}
             onClick={() => setModal('profile')}
           >
             {activeChar?.color ? (
               <span
-                className="snow-profile-dot"
+                className="acnh-avatar-dot"
                 style={{ background: activeChar.color }}
                 aria-hidden="true"
               />
             ) : (
-              <User size={15} strokeWidth={2.3} aria-hidden="true" />
+              <User size={15} strokeWidth={2.5} aria-hidden="true" />
             )}
-            <span className="snow-profile-name lbl-hide">{profile?.name || '换装'}</span>
           </button>
 
           <button
             type="button"
-            className="snow-pill snow-icon-btn accent"
-            aria-label="邀请好友联机与房间二维码"
+            className="acnh-circle is-gold"
+            aria-label="邀好友联机"
+            title="邀好友"
             onClick={() => setModal('invite')}
           >
-            <Share2 size={14} strokeWidth={2.5} aria-hidden="true" />
-            <span className="lbl-hide">邀好友</span>
+            <Share2 size={14} strokeWidth={2.6} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className={`snow-pill snow-icon-btn is-square ${musicPlaying ? 'is-on' : ''}`}
-            aria-label={musicPlaying ? '暂停圣诞背景音乐' : '播放圣诞背景音乐'}
+            className={`acnh-circle ${musicPlaying ? 'is-mint' : ''}`}
+            aria-label={musicPlaying ? '暂停音乐' : '播放音乐'}
             aria-pressed={Boolean(musicPlaying)}
+            title="背景音乐"
             onClick={onToggleMusic}
           >
-            <Music size={15} strokeWidth={2.3} aria-hidden="true" />
+            <Music size={14} strokeWidth={2.6} aria-hidden="true" />
           </button>
 
           <button
             type="button"
-            className={`snow-pill snow-icon-btn is-square ${muted ? 'is-muted' : ''}`}
-            aria-label={muted ? '开启雪场音效' : '静音雪场音效'}
+            className={`acnh-circle ${muted ? 'is-muted' : ''}`}
+            aria-label={muted ? '开启音效' : '静音音效'}
             aria-pressed={Boolean(muted)}
+            title="音效"
             onClick={onToggleMute}
           >
-            {muted ? <VolumeX size={15} strokeWidth={2.3} aria-hidden="true" /> : <Volume2 size={15} strokeWidth={2.3} aria-hidden="true" />}
+            {muted ? <VolumeX size={14} strokeWidth={2.6} aria-hidden="true" /> : <Volume2 size={14} strokeWidth={2.6} aria-hidden="true" />}
           </button>
         </div>
       </header>
 
-      {/* Mini Leaderboard Card (Collapsed by default to free viewport) */}
-      <aside
-        className={`snow-lb-wrap ${isDay ? 'is-day-mode' : ''}`}
-        data-day-mode={dayModeAttr}
-        aria-label="雪场排行榜"
-      >
+      {/* Tiny Collapsed Rank Pill (ACNH Cream Card on Expand) */}
+      <aside className="snow-lb-wrap" aria-label="排行榜">
         {!lbOpen ? (
           <button
             type="button"
-            className="snow-pill snow-lb-toggle"
-            aria-label={resolvedMyRank ? `展开雪场排行榜，我的当前排名第 ${resolvedMyRank} 名` : '展开雪场排行榜'}
+            className="acnh-bubble acnh-rank-pill"
+            aria-label={resolvedMyRank ? `展开排行榜，第 ${resolvedMyRank} 名` : '展开排行榜'}
             aria-expanded={false}
             onClick={() => setLbOpen(true)}
           >
@@ -411,196 +355,148 @@ export function SnowHud({
             <span className="snow-num">{rankBadgeText}</span>
           </button>
         ) : (
-          <div className="snow-pill snow-lb-card">
-            <div className="snow-lb-head">
-              <span className="snow-lb-title">
-                <Trophy size={13} strokeWidth={2.5} aria-hidden="true" />
-                <span>雪场 Top 5</span>
+          <div className="acnh-card acnh-lb-card">
+            <div className="acnh-lb-head">
+              <span className="acnh-lb-title">
+                <Trophy size={13} strokeWidth={2.6} aria-hidden="true" />
+                <span>排行</span>
               </span>
               <button
                 type="button"
-                className="snow-lb-collapse"
-                aria-label="收起雪场排行榜"
+                className="acnh-mini-close"
+                aria-label="收起排行榜"
                 aria-expanded={true}
                 onClick={() => setLbOpen(false)}
               >
-                <ChevronUp size={14} strokeWidth={2.5} aria-hidden="true" />
+                <ChevronUp size={14} strokeWidth={2.8} aria-hidden="true" />
               </button>
             </div>
 
             {topBoard.length > 0 ? (
-              <ol className="snow-lb-list">
+              <ol className="acnh-lb-list">
                 {topBoard.map((entry, idx) => {
                   const rank = idx + 1
                   return (
                     <li
                       key={entry.id ?? `${entry.name}-${idx}`}
-                      className={`snow-lb-row ${entry.isSelf ? 'is-self' : ''}`}
+                      className={`acnh-lb-row ${entry.isSelf ? 'is-self' : ''}`}
                     >
-                      <span className={`snow-lb-rank snow-num ${rank <= 3 ? `r-${rank}` : ''}`}>
-                        {rank}
-                      </span>
-                      <span className="snow-lb-name-wrap">
-                        <span className="snow-lb-name">{entry.name || '雪友'}</span>
-                        {entry.isSelf ? (
-                          <span className="snow-lb-badge is-self-tag">我</span>
-                        ) : entry.isReal ? (
-                          <span className="snow-lb-badge is-real">真人</span>
-                        ) : null}
-                      </span>
-                      <span className="snow-lb-score snow-num">{entry.score ?? 0}</span>
+                      <span className={`acnh-rank-num snow-num ${rank <= 3 ? `r-${rank}` : ''}`}>{rank}</span>
+                      <span className="acnh-lb-name">{entry.name || '雪友'}</span>
+                      <span className="acnh-lb-score snow-num">{entry.score ?? 0}</span>
                     </li>
                   )
                 })}
               </ol>
             ) : (
-              <div className="snow-lb-empty">雪仗即将开打！</div>
+              <div className="acnh-lb-empty">快来扔球吧</div>
             )}
 
-            <div className="snow-lb-my-rank" aria-label={`我的排名：${rankBadgeText}，得分 ${selfRankScore}`}>
-              <span className="snow-lb-my-rank-label">
-                我的排名：<strong className="snow-lb-my-rank-val snow-num">{rankBadgeText}</strong>
-              </span>
-              <span className="snow-lb-my-rank-score snow-num">{selfRankScore}</span>
+            <div className="acnh-lb-me">
+              <span>我 · <strong className="snow-num">{rankBadgeText}</strong></span>
+              <span className="snow-num">{selfRankScore}</span>
             </div>
           </div>
         )}
       </aside>
 
-      {/* Center Floating Banners: Fever · Powerup · Combo · Build Step · Toast */}
+      {/* Center Minimal Floating Banners */}
       {hasBannerContent && (
-        <div
-          className={`snow-banner-stack ${isDay ? 'is-day-mode' : ''}`}
-          data-day-mode={dayModeAttr}
-          aria-live="polite"
-        >
+        <div className="snow-banner-stack" aria-live="polite">
           {feverTime && (
-            <div
-              className="snow-fever-banner"
-              role="status"
-              aria-label="金星狂热进行中，得分双倍"
-            >
-              <span className="snow-fever-text">✨ 金星狂热 · 得分 x2！</span>
+            <div className="acnh-bubble acnh-fever" role="status">
+              ✨ 狂热 ×2
             </div>
           )}
 
           {activePowerup && (
             <div
-              className="snow-pill snow-powerup-pill"
+              className="acnh-bubble acnh-powerup"
               role="status"
-              aria-label={`当前道具 ${activePowerup.label || '增益效果'}${powerupRemText ? `，剩余 ${powerupRemText}` : ''}`}
-              style={{ '--pu-color': activePowerup.color || '#52f0ba' }}
+              style={{ '--pu-color': activePowerup.color || '#5ac4a3' }}
             >
-              <span className="snow-powerup-glow" aria-hidden="true" />
-              {activePowerup.emoji && (
-                <span className="snow-powerup-emoji" aria-hidden="true">{activePowerup.emoji}</span>
-              )}
-              <span className="snow-powerup-label">{activePowerup.label}</span>
-              {powerupRemText && (
-                <span className="snow-powerup-timer snow-num">{powerupRemText}</span>
-              )}
+              <span className="acnh-pu-dot" aria-hidden="true" />
+              <span aria-hidden="true">{activePowerup.emoji}</span>
+              <span>{activePowerup.label}</span>
+              {powerupRemText && <span className="acnh-pu-time snow-num">{powerupRemText}</span>}
             </div>
           )}
 
           {combo >= 2 && (
-            <div
-              key={`combo-${combo}`}
-              className={`snow-combo-banner ${combo >= 5 ? 'is-super' : ''}`}
-              role="status"
-            >
-              {combo >= 5 ? <Sparkles size={15} strokeWidth={2.6} aria-hidden="true" /> : <Flame size={15} strokeWidth={2.6} aria-hidden="true" />}
-              <span>{combo >= 5 ? '雪王暴走' : combo >= 3 ? '冰霜连击' : '连击'}</span>
-              <span className="snow-combo-mult snow-num">×{combo}</span>
+            <div key={`combo-${combo}`} className={`acnh-bubble acnh-combo ${combo >= 4 ? 'is-super' : ''}`} role="status">
+              🔥 ×{combo}
             </div>
           )}
 
           {buildInfo && (
-            <div className="snow-pill snow-build-tip" role="status">
-              <span className="snow-build-pips" aria-hidden="true">
+            <div className="acnh-bubble acnh-build-tip" role="status">
+              <span className="acnh-pips" aria-hidden="true">
                 {[1, 2, 3].map((step) => (
                   <span
                     key={step}
-                    className={`snow-build-pip ${step < buildStep ? 'done' : step === buildStep ? 'current' : ''}`}
+                    className={`acnh-pip ${step < buildStep ? 'done' : step === buildStep ? 'current' : ''}`}
                   />
                 ))}
               </span>
-              <span className="snow-build-tip-text">{buildInfo.tag} · {buildInfo.tip}</span>
+              <span>{buildInfo.tag} · {buildInfo.tip}</span>
             </div>
           )}
 
           {visibleToast && (
-            <div key={visibleToast} className="snow-pill snow-toast" role="status">
+            <div key={visibleToast} className="acnh-bubble acnh-toast" role="status">
               {visibleToast}
             </div>
           )}
         </div>
       )}
 
-      {/* Snowball Charge Bar */}
+      {/* Snowball Charge Gauge */}
       {clampedCharge > 0 && (
-        <div className="snow-charge-wrap" aria-label={`雪球蓄力 ${clampedCharge}%`}>
-          <span className={`snow-charge-label snow-num ${clampedCharge >= 95 ? 'is-max' : ''}`}>
-            {clampedCharge >= 95 ? '✨ 满力暴投!' : `蓄力 ${clampedCharge}%`}
-          </span>
-          <div className={`snow-charge-bar ${clampedCharge >= 75 ? 'is-hot' : ''}`}>
-            <div className="snow-charge-fill" style={{ width: `${clampedCharge}%` }} />
+        <div className="snow-charge-wrap" aria-label={`蓄力 ${clampedCharge}%`}>
+          <div className={`acnh-charge-bar ${clampedCharge >= 45 ? 'is-hot' : ''}`}>
+            <div className="acnh-charge-fill" style={{ width: `${clampedCharge}%` }} />
           </div>
         </div>
       )}
 
-      {/* Bottom HUD Bar */}
-      <div className={`snow-hud-bottom ${isDay ? 'is-day-mode' : ''}`} data-day-mode={dayModeAttr}>
-        {/* Desktop Keyboard Hints */}
-        <div
-          className="snow-pill snow-key-hints"
-          aria-label="WASD 移动 · Shift 冲刺 · Space 跳跃 · 左键 蓄力扔球 · B 堆雪人 · Q/E 转视角 · V 换天色"
-        >
-          <span className="snow-key-hint"><kbd className="snow-kbd">WASD</kbd>移动</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">Shift</kbd>冲刺</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">Space</kbd>跳跃</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">左键</kbd>蓄力扔球</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">B</kbd>堆雪人</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">Q/E</kbd>转视角</span>
-          <span className="snow-key-sep" aria-hidden="true">·</span>
-          <span className="snow-key-hint"><kbd className="snow-kbd">V</kbd>换天色</span>
+      {/* Minimal Bottom HUD */}
+      <div className="snow-hud-bottom">
+        {/* Desktop Tiny Keycap Chip */}
+        <div className="acnh-bubble acnh-keys" aria-label="WASD 移动，Space 跳跃，左键蓄力扔球，B 堆雪人，V 换天色">
+          <kbd>WASD</kbd>
+          <kbd>Space</kbd>
+          <kbd>左键</kbd>
+          <kbd>B</kbd>
+          <kbd>V</kbd>
         </div>
 
-        {/* Mobile Virtual Thumbstick */}
+        {/* Mobile Plush Cream Joystick */}
         <div
           className="snow-joystick"
           role="application"
-          aria-label="移动虚拟摇杆"
+          aria-label="移动摇杆"
           onTouchStart={onJoyStart}
           onTouchMove={onJoyMove}
           onTouchEnd={onJoyEnd}
           onTouchCancel={onJoyEnd}
         >
           <span className="snow-joy-ring" aria-hidden="true" />
-          <span className="snow-joy-dot n" aria-hidden="true" />
-          <span className="snow-joy-dot s" aria-hidden="true" />
-          <span className="snow-joy-dot w" aria-hidden="true" />
-          <span className="snow-joy-dot e" aria-hidden="true" />
           <div ref={knobRef} className="snow-joystick-knob" />
         </div>
 
-        {/* Emotes & Action Buttons */}
+        {/* Round Emoji Bubbles + 2 Chunky Pastel Action Pills */}
         <div className="snow-bottom-right">
-          <div className="snow-pill snow-emotes" role="group" aria-label="快捷表情">
+          <div className="acnh-emotes" role="group" aria-label="表情">
             {EMOTES.map((em) => (
               <button
                 key={em.id}
                 type="button"
+                className="acnh-emoji-btn"
                 title={em.label}
-                aria-label={`发送表情：${em.label}`}
+                aria-label={`表情：${em.label}`}
                 onClick={() => onEmote?.(`${em.emoji} ${em.label}`)}
               >
                 <span aria-hidden="true">{em.emoji}</span>
-                <span className="snow-emote-text">{em.label}</span>
               </button>
             ))}
           </div>
@@ -609,264 +505,197 @@ export function SnowHud({
             {buildStep > 0 && (
               <button
                 type="button"
-                className="snow-pill snow-cta-btn cancel-btn"
+                className="acnh-circle is-cancel"
                 aria-label="取消堆雪人"
                 onClick={onCancelBuild}
               >
-                <X size={14} strokeWidth={2.6} aria-hidden="true" />
-                <span>取消</span>
+                <X size={15} strokeWidth={2.8} aria-hidden="true" />
               </button>
             )}
 
             <button
               type="button"
-              className={`snow-pill snow-cta-btn ${buildInfo ? 'build-active' : 'build-btn'}`}
-              aria-label={buildInfo ? `堆雪人进度 ${buildInfo.tag}，点击${buildInfo.label}` : '开始堆雪人'}
+              className={`acnh-pill-btn is-build ${buildInfo ? 'is-active' : ''}`}
+              aria-label={buildInfo ? `${buildInfo.tag} ${buildInfo.label}` : '堆雪人'}
               onClick={onBuild}
             >
               <span aria-hidden="true">⛄</span>
-              {buildInfo ? (
-                <>
-                  <span className="snow-build-step-tag snow-num">{buildInfo.tag}</span>
-                  <span>{buildInfo.label}</span>
-                </>
-              ) : (
-                <span>堆雪人</span>
-              )}
+              <span>{buildInfo ? `${buildInfo.tag}` : '堆雪人'}</span>
             </button>
 
             <button
               type="button"
-              className="snow-pill snow-cta-btn jump-btn"
+              className="acnh-pill-btn is-jump"
               aria-label="跳跃"
               onClick={onJump}
             >
-              <ArrowUp size={18} strokeWidth={2.7} aria-hidden="true" />
+              <ArrowUp size={18} strokeWidth={3} aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              className="snow-pill snow-cta-btn throw-btn"
+              className="acnh-pill-btn is-throw"
               aria-label="扔雪球"
               onClick={onThrowBtn}
             >
-              <Snowflake size={16} strokeWidth={2.5} aria-hidden="true" />
+              <Snowflake size={15} strokeWidth={2.6} aria-hidden="true" />
               <span>扔雪球</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Wardrobe / Profile Modal */}
+      {/* ACNH Cream Dialogue Modal: Profile */}
       {modal === 'profile' && (
         <div className="snow-modal-backdrop" onClick={() => setModal(null)}>
           <div
-            className="snow-modal"
+            className="acnh-modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="snow-profile-title"
+            aria-labelledby="acnh-profile-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="snow-modal-head">
-              <div className="snow-modal-title">
-                <User size={18} strokeWidth={2.4} color="#f7cf73" aria-hidden="true" />
-                <h3 id="snow-profile-title">换装与昵称</h3>
-              </div>
-              <button
-                type="button"
-                className="snow-close"
-                aria-label="关闭换装弹窗"
-                onClick={() => setModal(null)}
-              >
-                <X size={16} strokeWidth={2.5} aria-hidden="true" />
+            <div className="acnh-modal-head">
+              <h3 id="acnh-profile-title">换装</h3>
+              <button type="button" className="acnh-close" aria-label="关闭" onClick={() => setModal(null)}>
+                <X size={16} strokeWidth={2.8} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="snow-field">
-              <label htmlFor="snow-nickname-input" className="snow-field-label">你的雪场昵称</label>
-              <input
-                id="snow-nickname-input"
-                className="snow-input"
-                maxLength={12}
-                value={draftName}
-                placeholder="输入昵称（最多 12 字）"
-                onKeyDown={stopInputKeys}
-                onCompositionStart={() => { composingRef.current = true }}
-                onCompositionEnd={(e) => {
-                  composingRef.current = false
-                  const val = e.currentTarget.value.slice(0, 12)
-                  setDraftName(val)
-                  if (val.trim()) onUpdateProfile?.({ name: val.trim() })
-                }}
-                onChange={handleNameChange}
-                onBlur={() => commitName(draftName)}
-              />
-            </div>
+            <input
+              id="snow-nickname-input"
+              className="acnh-input"
+              maxLength={12}
+              value={draftName}
+              placeholder="输入昵称"
+              aria-label="雪场昵称"
+              onKeyDown={stopInputKeys}
+              onCompositionStart={() => { composingRef.current = true }}
+              onCompositionEnd={(e) => {
+                composingRef.current = false
+                const val = e.currentTarget.value.slice(0, 12)
+                setDraftName(val)
+                if (val.trim()) onUpdateProfile?.({ name: val.trim() })
+              }}
+              onChange={handleNameChange}
+              onBlur={() => commitName(draftName)}
+            />
 
             {charOptions.length > 0 && (
-              <div className="snow-field">
-                <span className="snow-field-label">选择迷你角色（8 款冬日伙伴）</span>
-                <div className="snow-char-grid" role="radiogroup" aria-label="选择迷你角色">
-                  {charOptions.map((char, idx) => {
-                    const selected = activeCharIdx === idx
-                    return (
-                      <button
-                        key={char.id ?? idx}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        aria-label={`选择角色 ${char.label}`}
-                        className={`snow-char-card ${selected ? 'active' : ''}`}
-                        onClick={() => onUpdateProfile?.({ charIdx: idx })}
-                      >
-                        <span
-                          className="snow-char-avatar"
-                          style={{ background: char.color || '#df4957' }}
-                          aria-hidden="true"
-                        >
-                          <span style={{ fontSize: char.emoji ? 16 : 13.5, fontWeight: 900, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.35)' }}>
-                            {char.emoji || (char.label ? char.label.slice(0, 1) : '☃')}
-                          </span>
-                          {selected && (
-                            <span className="snow-char-check">
-                              <Check size={10} strokeWidth={3.2} />
-                            </span>
-                          )}
-                        </span>
-                        <span className="snow-char-label">{char.label}</span>
-                      </button>
-                    )
-                  })}
-                </div>
+              <div className="acnh-char-grid" role="radiogroup" aria-label="角色">
+                {charOptions.map((char, idx) => {
+                  const selected = activeCharIdx === idx
+                  return (
+                    <button
+                      key={char.id ?? idx}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={char.label}
+                      className={`acnh-char-card ${selected ? 'active' : ''}`}
+                      onClick={() => onUpdateProfile?.({ charIdx: idx })}
+                    >
+                      <span className="acnh-char-dot" style={{ background: char.color || '#f07468' }} aria-hidden="true">
+                        <span>{char.label ? char.label.slice(0, 1) : '☃'}</span>
+                        {selected && (
+                          <span className="acnh-char-check"><Check size={10} strokeWidth={3.4} /></span>
+                        )}
+                      </span>
+                      <span className="acnh-char-label">{char.label}</span>
+                    </button>
+                  )
+                })}
               </div>
             )}
 
             <button
               type="button"
-              className="snow-pill snow-cta-btn accent-cta"
-              aria-label="保存并返回雪场"
-              onClick={() => {
-                commitName(draftName)
-                setModal(null)
-              }}
+              className="acnh-pill-btn is-mint-cta"
+              onClick={() => { commitName(draftName); setModal(null) }}
             >
-              回到雪场
+              完成
             </button>
           </div>
         </div>
       )}
 
-      {/* Room Invite & QR Modal */}
+      {/* ACNH Cream Dialogue Modal: Invite */}
       {modal === 'invite' && (
         <div className="snow-modal-backdrop" onClick={() => setModal(null)}>
           <div
-            className="snow-modal"
+            className="acnh-modal"
             role="dialog"
             aria-modal="true"
-            aria-labelledby="snow-invite-title"
+            aria-labelledby="acnh-invite-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="snow-modal-head">
-              <div className="snow-modal-title">
-                <Share2 size={18} strokeWidth={2.4} color="#f7cf73" aria-hidden="true" />
-                <h3 id="snow-invite-title">多人联机 · 邀请好友</h3>
-              </div>
-              <button
-                type="button"
-                className="snow-close"
-                aria-label="关闭联机邀请弹窗"
-                onClick={() => setModal(null)}
-              >
-                <X size={16} strokeWidth={2.5} aria-hidden="true" />
+            <div className="acnh-modal-head">
+              <h3 id="acnh-invite-title">邀好友</h3>
+              <button type="button" className="acnh-close" aria-label="关闭" onClick={() => setModal(null)}>
+                <X size={16} strokeWidth={2.8} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="snow-room-status">
-              <span className={`snow-stats-dot ${onlineStatusMeta.dotClass}`} aria-hidden="true" />
-              <span>{onlineStatusMeta.detail}</span>
-            </div>
-
-            <p className="snow-invite-desc">
-              无需注册或服务器：同设备开多个标签页<strong>秒级同步</strong>，跨手机/电脑通过 <strong>WebRTC P2P</strong> 自动直连。
-            </p>
-
-            <form className="snow-field" onSubmit={handleSwitchRoomSubmit}>
-              <label htmlFor="snow-room-input" className="snow-field-label">切换房间号</label>
-              <div className="snow-input-row">
-                <input
-                  id="snow-room-input"
-                  className="snow-input"
-                  maxLength={28}
-                  value={roomInput}
-                  placeholder="例如 xmas2026"
-                  onKeyDown={stopInputKeys}
-                  onChange={(e) => {
-                    setRoomInput(e.target.value)
-                    if (roomError) setRoomError('')
-                  }}
-                />
-                <button
-                  type="submit"
-                  className="snow-pill snow-icon-btn"
-                  style={{ width: 'auto', padding: '0 15px' }}
-                  aria-label="切换到输入的房间号"
-                >
-                  切换
-                </button>
-              </div>
-              {roomError && <span className="snow-input-hint">{roomError}</span>}
+            <form className="acnh-room-row" onSubmit={handleSwitchRoomSubmit}>
+              <input
+                id="snow-room-input"
+                className="acnh-input"
+                maxLength={28}
+                value={roomInput}
+                placeholder="房间号"
+                aria-label="房间号"
+                onKeyDown={stopInputKeys}
+                onChange={(e) => {
+                  setRoomInput(e.target.value)
+                  if (roomError) setRoomError('')
+                }}
+              />
+              <button type="submit" className="acnh-pill-btn is-mini-btn">进入</button>
             </form>
+            {roomError && <span className="acnh-err">{roomError}</span>}
 
-            <div className="snow-qr-box">
-              <div className="snow-qr-frame">
+            <div className="acnh-qr-box">
+              <div className="acnh-qr-frame">
                 {qrUrl ? (
-                  <img
-                    src={qrUrl}
-                    width={160}
-                    height={160}
-                    alt={`房间 ${activeRoom} 的联机邀请二维码`}
-                  />
+                  <img src={qrUrl} width={152} height={152} alt={`房间 ${activeRoom} 二维码`} />
                 ) : (
-                  <Snowflake size={28} color="#10243d" aria-hidden="true" />
+                  <Snowflake size={28} color="#5ac4a3" aria-hidden="true" />
                 )}
               </div>
-              <span className="snow-qr-room">#room={activeRoom}</span>
-              <span className="snow-qr-hint">好友扫码即可进入同一片雪地打雪仗</span>
+              <span className="acnh-qr-room">#{activeRoom}</span>
             </div>
 
             <button
               type="button"
-              className="snow-pill snow-cta-btn accent-cta"
-              aria-label={copied ? '已复制房间链接' : '复制联机房间链接'}
+              className="acnh-pill-btn is-gold-cta"
               onClick={handleCopyInvite}
             >
-              {copied ? <Check size={16} strokeWidth={2.6} aria-hidden="true" /> : <Copy size={15} strokeWidth={2.4} aria-hidden="true" />}
-              <span>{copied ? '已复制房间链接！' : '复制联机链接'}</span>
+              {copied ? <Check size={16} strokeWidth={2.8} aria-hidden="true" /> : <Copy size={15} strokeWidth={2.6} aria-hidden="true" />}
+              <span>{copied ? '已复制' : '复制链接'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Asset Loading Progress Overlay */}
+      {/* Cozy Island Loading Overlay */}
       {showLoader && (
         <div
           className={`snow-loading-overlay ${clampedLoad >= 100 ? 'is-done' : ''}`}
           role="progressbar"
-          aria-label="雪场资源加载进度"
+          aria-label="加载中"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={clampedLoad}
         >
-          <div className="snow-loading-card">
-            <div className="snow-loading-icon" aria-hidden="true">
-              <Snowflake size={26} strokeWidth={2.4} />
+          <div className="acnh-loading-card">
+            <div className="acnh-loading-icon" aria-hidden="true">
+              <Snowflake size={26} strokeWidth={2.5} />
             </div>
-            <h2 className="snow-loading-title">正在布置冬日雪场…</h2>
-            <p className="snow-loading-sub">小木屋、彩灯与雪球马上就绪</p>
-            <div className="snow-loading-track">
-              <div className="snow-loading-fill" style={{ width: `${clampedLoad}%` }} />
+            <h2 className="acnh-loading-title">雪村准备中…</h2>
+            <div className="acnh-loading-track">
+              <div className="acnh-loading-fill" style={{ width: `${clampedLoad}%` }} />
             </div>
-            <span className="snow-loading-pct snow-num">{clampedLoad}%</span>
+            <span className="acnh-loading-pct snow-num">{clampedLoad}%</span>
           </div>
         </div>
       )}

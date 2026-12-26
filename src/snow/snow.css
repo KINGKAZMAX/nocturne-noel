@@ -1,32 +1,27 @@
 /* ==========================================================================
-   SnowArena HUD — Cozy Winter Party Game Aesthetic
-   Palette: Frost White · Twilight Glass · Warm Gold · Pine Green · Berry Red
+   SnowArena HUD — Ultra-Minimal Animal Crossing (ACNH) Aesthetic
+   Warm Cream Bubbles · Soft Cocoa Ink · Mint Leaf · Honey Gold · Blush Coral
    ========================================================================== */
 
 .snow-arena-root {
-  --sn-bg-glass: rgba(14, 29, 49, 0.58);
-  --sn-bg-glass-strong: rgba(13, 27, 46, 0.78);
-  --sn-bg-glass-soft: rgba(255, 252, 245, 0.12);
-  --sn-border: rgba(255, 249, 236, 0.28);
-  --sn-border-soft: rgba(255, 249, 236, 0.16);
-  --sn-highlight: inset 0 1px 0 rgba(255, 253, 247, 0.3);
+  --ac-cream: rgba(255, 250, 236, 0.92);
+  --ac-cream-solid: #fffaf0;
+  --ac-cream-soft: #f5ebd4;
+  --ac-rim: rgba(255, 255, 255, 0.94);
+  --ac-cocoa: #5b4634;
+  --ac-cocoa-dim: #8a7158;
+  --ac-lip: 0 3px 0 rgba(124, 94, 62, 0.22);
+  --ac-shadow: 0 8px 20px rgba(34, 26, 18, 0.16);
+  --ac-shadow-lg: 0 20px 48px rgba(34, 26, 18, 0.28);
 
-  --sn-snow: #fffdf8;
-  --sn-ice: #d6ecff;
-  --sn-gold: #f7cf73;
-  --sn-gold-deep: #df9132;
-  --sn-pine: #2ba57e;
-  --sn-pine-deep: #1b785c;
-  --sn-berry: #df4957;
-  --sn-berry-deep: #b42d3e;
-  --sn-coral: #f2834b;
-  --sn-mint: #52f0ba;
-  --sn-text-dim: rgba(235, 244, 255, 0.76);
-
-  --sn-shadow: 0 10px 28px rgba(7, 16, 32, 0.32);
-  --sn-shadow-lg: 0 22px 54px rgba(5, 13, 28, 0.48);
-  --sn-radius-pill: 999px;
-  --sn-radius-card: 20px;
+  --ac-mint: #5cc5a4;
+  --ac-mint-deep: #399a7c;
+  --ac-gold: #f8d262;
+  --ac-gold-deep: #d4981e;
+  --ac-coral: #f2786d;
+  --ac-coral-deep: #cf4e43;
+  --ac-sky: #7cc9f2;
+  --ac-sky-deep: #4c9ed4;
 
   position: fixed;
   inset: 0;
@@ -37,11 +32,11 @@
   user-select: none;
   -webkit-user-select: none;
   touch-action: none;
-  background: linear-gradient(180deg, #1b345c 0%, #284b7a 100%);
-  color: var(--sn-snow);
+  background: #233c63;
+  color: var(--ac-cocoa);
   font-family:
-    'Nunito', 'DM Sans', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
-    -apple-system, BlinkMacSystemFont, sans-serif;
+    'Nunito', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
+    'Rounded Mplus 1c', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .snow-arena-root button,
@@ -51,7 +46,7 @@
 
 .snow-arena-root button:focus-visible,
 .snow-arena-root input:focus-visible {
-  outline: 2.5px solid var(--sn-gold);
+  outline: 3px solid var(--ac-mint);
   outline-offset: 2px;
 }
 
@@ -64,14 +59,30 @@
   display: block;
 }
 
-.snow-arena-root .is-day-mode .snow-pill,
-.snow-arena-root .is-day-mode.snow-pill {
-  background: rgba(15, 34, 58, 0.68);
-  border-color: rgba(255, 252, 245, 0.36);
-  box-shadow: 0 10px 26px rgba(13, 35, 68, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+.snow-num {
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* ---------- 3D Projected Floating Popups ---------- */
+/* ---------- Core ACNH Plush Cream Bubble ---------- */
+.acnh-bubble {
+  background: var(--ac-cream);
+  border: 2px solid var(--ac-rim);
+  border-radius: 999px;
+  color: var(--ac-cocoa);
+  box-shadow: var(--ac-lip), var(--ac-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.acnh-card {
+  background: var(--ac-cream-solid);
+  border: 2.5px solid #fff;
+  border-radius: 24px;
+  color: var(--ac-cocoa);
+  box-shadow: 0 4px 0 rgba(124, 94, 62, 0.2), var(--ac-shadow-lg);
+}
+
+/* ---------- 3D Floating Popups ---------- */
 .snow-popups-layer {
   position: fixed;
   inset: 0;
@@ -84,47 +95,31 @@
   position: fixed;
   left: 50%;
   top: 50%;
-  color: var(--popup-color, #ffe47a);
+  color: var(--popup-color, #ffd95e);
   font-size: 20px;
   font-weight: 900;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
-  user-select: none;
   transform: translate(-50%, -50%);
   text-shadow:
-    0 2px 0 rgba(12, 24, 44, 0.92),
-    -1.5px -1.5px 0 rgba(12, 24, 44, 0.72),
-    1.5px -1.5px 0 rgba(12, 24, 44, 0.72),
-    -1.5px 1.5px 0 rgba(12, 24, 44, 0.72),
-    1.5px 1.5px 0 rgba(12, 24, 44, 0.72),
-    0 6px 18px rgba(7, 16, 32, 0.55);
-  animation: snowFloatPopup 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    0 2.5px 0 #5b4634,
+    -1.8px -1.8px 0 #5b4634,
+    1.8px -1.8px 0 #5b4634,
+    -1.8px 1.8px 0 #5b4634,
+    1.8px 1.8px 0 #5b4634,
+    0 6px 14px rgba(42, 30, 18, 0.35);
+  animation: acnhFloat 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
 
 .snow-float-popup.is-crit {
   font-size: 24px;
-  filter: drop-shadow(0 0 10px rgba(255, 212, 106, 0.6));
-  animation: snowFloatPopupCrit 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: acnhFloatCrit 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* ---------- Core Frosted Glass Surface ---------- */
-.snow-pill {
-  background: var(--sn-bg-glass);
-  backdrop-filter: blur(16px) saturate(1.25);
-  -webkit-backdrop-filter: blur(16px) saturate(1.25);
-  border: 1px solid var(--sn-border);
-  box-shadow: var(--sn-shadow), var(--sn-highlight);
-  color: var(--sn-snow);
-}
-
-.snow-num {
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-/* ---------- Top HUD Bar ---------- */
+/* ---------- Top HUD (Ultra-Minimal) ---------- */
 .snow-hud-top {
   position: fixed;
   top: max(14px, env(safe-area-inset-top));
@@ -133,706 +128,401 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   pointer-events: none;
   z-index: 24;
-  flex-wrap: nowrap;
 }
 
 .snow-hud-top > * {
   pointer-events: auto;
 }
 
-/* Single Festive Brand Badge */
-.snow-brand-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 15px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  color: #fff;
-  background: linear-gradient(135deg, var(--sn-berry) 0%, var(--sn-coral) 100%);
-  border-color: rgba(255, 236, 212, 0.56);
-  box-shadow: 0 3px 0 rgba(145, 28, 43, 0.65), 0 6px 18px rgba(223, 73, 87, 0.42), inset 0 1px 0 rgba(255, 238, 224, 0.45);
-  text-shadow: 0 1px 2px rgba(96, 14, 24, 0.35);
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
-/* Status / Metrics Pill */
-.snow-stats-pill {
+.acnh-stats {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 14px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 12.5px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex: 0 1 auto;
-  min-width: 0;
+  height: 38px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 800;
 }
 
-.snow-stat-item {
+.acnh-stat {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--sn-snow);
+  color: var(--ac-cocoa);
 }
 
-.snow-stat-item.is-score {
-  color: var(--sn-gold);
+.acnh-stat.is-score {
+  color: #cf5648;
 }
 
-.snow-stat-item.is-score-pop {
-  animation: snowScorePop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+.acnh-stat.is-pop {
+  animation: acnhPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.snow-stat-sep {
-  width: 1px;
-  height: 13px;
-  background: rgba(255, 250, 240, 0.22);
-  flex: 0 0 auto;
-}
-
-.snow-stats-dot {
+.acnh-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--sn-mint);
-  box-shadow: 0 0 0 3px rgba(82, 240, 186, 0.2), 0 0 10px var(--sn-mint);
-  flex: 0 0 auto;
-  animation: snowDotPulse 2.4s ease-in-out infinite;
+  background: var(--ac-mint);
+  box-shadow: 0 0 0 2.5px rgba(92, 197, 164, 0.28);
 }
 
-.snow-stats-dot.is-local {
-  background: #7cd8ff;
-  box-shadow: 0 0 0 3px rgba(124, 216, 255, 0.2), 0 0 9px rgba(124, 216, 255, 0.7);
+.acnh-dot.is-rtc {
+  background: #48c99d;
 }
 
-.snow-stats-dot.is-solo {
-  background: var(--sn-gold);
-  box-shadow: 0 0 0 3px rgba(247, 207, 115, 0.22), 0 0 9px rgba(247, 207, 115, 0.6);
-  animation: none;
+.acnh-dot.is-solo {
+  background: var(--ac-gold);
 }
 
-.snow-stat-label {
-  color: var(--sn-text-dim);
-  font-weight: 600;
-  font-size: 11.5px;
-}
-
-/* Top-Right Action Buttons */
-.snow-actions-top {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex: 0 0 auto;
-}
-
-.snow-icon-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  padding: 0 13px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.snow-icon-btn.is-square {
-  width: 38px;
-  padding: 0;
-}
-
-.snow-icon-btn:hover {
-  background: var(--sn-bg-glass-strong);
-  border-color: rgba(255, 250, 238, 0.42);
-  transform: translateY(-1.5px);
-}
-
-.snow-icon-btn:active {
-  transform: translateY(1px) scale(0.96);
-}
-
-.snow-icon-btn.is-on {
-  background: linear-gradient(135deg, rgba(43, 165, 126, 0.78), rgba(27, 120, 92, 0.82));
-  border-color: rgba(169, 255, 224, 0.55);
-  color: #fff;
-}
-
-.snow-icon-btn.is-muted {
-  color: rgba(235, 244, 255, 0.62);
-}
-
-.snow-icon-btn.is-muted {
-  color: rgba(235, 244, 255, 0.62);
-}
-
-.snow-day-btn.is-night {
-  background: linear-gradient(135deg, rgba(22, 38, 72, 0.74), rgba(38, 52, 98, 0.76));
-  border-color: rgba(186, 212, 255, 0.42);
-  color: #eaf2ff;
-}
-
-.snow-day-btn.is-day {
-  background: linear-gradient(135deg, rgba(64, 152, 224, 0.84), rgba(114, 194, 248, 0.82));
-  border-color: rgba(255, 248, 210, 0.74);
-  color: #fffdf5;
-  text-shadow: 0 1px 2px rgba(20, 62, 108, 0.4);
-  box-shadow: 0 3px 0 rgba(28, 92, 156, 0.48), 0 8px 18px rgba(96, 184, 248, 0.36), inset 0 1px 0 rgba(255, 255, 244, 0.55);
-}
-
-.snow-day-emoji {
-  font-size: 13.5px;
+.acnh-emoji {
+  font-size: 14px;
   line-height: 1;
 }
 
-.snow-wish-btn {
-  background: linear-gradient(135deg, rgba(43, 165, 126, 0.72), rgba(74, 196, 166, 0.74));
-  border-color: rgba(188, 255, 232, 0.54);
-  color: #f4fff9;
+.acnh-sep {
+  width: 1.5px;
+  height: 13px;
+  border-radius: 99px;
+  background: rgba(138, 113, 88, 0.22);
 }
 
-.snow-icon-btn.accent {
-  background: linear-gradient(135deg, #ffe08a 0%, var(--sn-gold) 48%, var(--sn-gold-deep) 100%);
-  color: #2b1a06;
-  border-color: rgba(255, 246, 214, 0.72);
-  box-shadow: 0 3px 0 rgba(164, 98, 22, 0.58), 0 8px 20px rgba(232, 156, 60, 0.34), inset 0 1px 0 rgba(255, 255, 240, 0.68);
-}
-
-.snow-icon-btn.accent:hover {
-  background: linear-gradient(135deg, #ffe9a8 0%, #f8d781 50%, #eb9f3e 100%);
-  box-shadow: 0 4px 0 rgba(164, 98, 22, 0.58), 0 10px 24px rgba(232, 156, 60, 0.45);
-}
-
-.snow-icon-btn.accent:active {
-  box-shadow: 0 1px 0 rgba(164, 98, 22, 0.58);
-}
-
-.snow-profile-dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  flex: 0 0 auto;
-}
-
-.snow-profile-name {
-  max-width: 72px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* ---------- Mini Leaderboard Card (Top-Right under Top Bar) ---------- */
-.snow-lb-wrap {
-  position: fixed;
-  top: calc(max(14px, env(safe-area-inset-top)) + 52px);
-  right: max(16px, env(safe-area-inset-right));
-  z-index: 22;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  pointer-events: none;
-}
-
-.snow-lb-wrap > * {
-  pointer-events: auto;
-}
-
-.snow-lb-toggle {
+.acnh-top-icons {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 31px;
-  padding: 0 11px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 12px;
-  font-weight: 800;
+  gap: 7px;
+}
+
+.acnh-circle {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--ac-rim);
+  background: var(--ac-cream);
+  color: var(--ac-cocoa);
+  box-shadow: var(--ac-lip), var(--ac-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
-  color: #ffe8a3;
-  border-color: rgba(247, 207, 115, 0.42);
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, border-color 0.18s ease;
-}
-
-.snow-lb-toggle:hover {
-  background: var(--sn-bg-glass-strong);
-  border-color: rgba(247, 207, 115, 0.68);
-  transform: translateY(-1px);
-}
-
-.snow-lb-toggle:active {
-  transform: scale(0.95);
-}
-
-.snow-lb-card {
-  width: 214px;
-  border-radius: 18px;
-  padding: 10px 10px 11px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  animation: snowCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: top right;
-}
-
-.snow-lb-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 3px 4px;
-  border-bottom: 1px solid var(--sn-border-soft);
-}
-
-.snow-lb-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--sn-gold);
-  letter-spacing: 0.02em;
-}
-
-.snow-lb-collapse {
-  border: 0;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--sn-text-dim);
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 16px;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease;
+}
+
+.acnh-circle:hover {
+  transform: translateY(-2px) scale(1.05);
+  background: #fffdf7;
+}
+
+.acnh-circle:active {
+  transform: translateY(1.5px) scale(0.94);
+  box-shadow: 0 1px 0 rgba(124, 94, 62, 0.22), 0 4px 10px rgba(34, 26, 18, 0.16);
+}
+
+.acnh-circle.is-gold {
+  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
+  color: #5b4012;
+  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.45), var(--ac-shadow);
+}
+
+.acnh-circle.is-mint {
+  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
+  color: #ffffff;
+  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.42), var(--ac-shadow);
+}
+
+.acnh-circle.is-muted {
+  opacity: 0.65;
+}
+
+.acnh-circle.is-cancel {
+  width: 38px;
+  height: 38px;
+  background: #fde3de;
+  color: var(--ac-coral-deep);
+}
+
+.acnh-avatar-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+/* ---------- Rank Pill & Expanded Card ---------- */
+.snow-lb-wrap {
+  position: fixed;
+  top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 23;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.acnh-rank-pill {
+  height: 32px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.snow-lb-collapse:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: var(--sn-snow);
+.acnh-rank-pill:hover {
+  transform: translateY(-1.5px) scale(1.04);
 }
 
-.snow-lb-list {
+.acnh-lb-card {
+  width: 184px;
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: acnhCardIn 0.2s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.acnh-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 3px;
+}
+
+.acnh-lb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ac-cocoa);
+}
+
+.acnh-mini-close {
+  border: 0;
+  background: var(--ac-cream-soft);
+  color: var(--ac-cocoa);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acnh-lb-list {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
-.snow-lb-row {
-  display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+.acnh-lb-row {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 7px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid transparent;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 12px;
   font-size: 12px;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  font-weight: 700;
 }
 
-.snow-lb-row.is-self {
-  background: linear-gradient(90deg, rgba(247, 207, 115, 0.24), rgba(242, 131, 75, 0.16));
-  border-color: rgba(247, 207, 115, 0.52);
+.acnh-lb-row.is-self {
+  background: #ffe8e3;
+  color: var(--ac-coral-deep);
 }
 
-.snow-lb-rank {
-  width: 20px;
-  height: 20px;
-  border-radius: 7px;
+.acnh-rank-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ac-cream-soft);
+  color: var(--ac-cocoa-dim);
+  font-size: 10.5px;
+  font-weight: 900;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(240, 247, 255, 0.86);
+  flex: 0 0 auto;
 }
 
-.snow-lb-rank.r-1 {
-  background: linear-gradient(135deg, #ffe89e, #e49c30);
-  color: #362005;
-  box-shadow: 0 2px 8px rgba(247, 207, 115, 0.45);
-}
+.acnh-rank-num.r-1 { background: #ffe073; color: #5b3d00; }
+.acnh-rank-num.r-2 { background: #e1ebf2; color: #3c5468; }
+.acnh-rank-num.r-3 { background: #f2cfab; color: #5e3819; }
 
-.snow-lb-rank.r-2 {
-  background: linear-gradient(135deg, #f5f8fc, #9cb4cc);
-  color: #16263a;
-}
-
-.snow-lb-rank.r-3 {
-  background: linear-gradient(135deg, #f2b78a, #b86636);
-  color: #2f1404;
-}
-
-.snow-lb-name-wrap {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.snow-lb-name {
-  font-weight: 700;
-  color: var(--sn-snow);
-  white-space: nowrap;
+.acnh-lb-name {
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.snow-lb-row.is-self .snow-lb-name {
-  color: #fff2c9;
+.acnh-lb-score {
+  font-weight: 900;
+  color: #cf5648;
 }
 
-.snow-lb-badge {
-  font-size: 9.5px;
-  font-weight: 800;
-  padding: 1px 4.5px;
-  border-radius: 999px;
-  flex: 0 0 auto;
-  line-height: 1.3;
-}
-
-.snow-lb-badge.is-real {
-  background: rgba(82, 240, 186, 0.22);
-  color: #9dffdd;
-  border: 1px solid rgba(82, 240, 186, 0.35);
-}
-
-.snow-lb-badge.is-self-tag {
-  background: rgba(247, 207, 115, 0.28);
-  color: #ffeab0;
-}
-
-.snow-lb-score {
-  font-weight: 800;
-  font-size: 12.5px;
-  color: var(--sn-gold);
-}
-
-.snow-lb-empty {
+.acnh-lb-empty {
   text-align: center;
-  font-size: 11.5px;
-  color: var(--sn-text-dim);
-  padding: 8px 4px;
+  font-size: 12px;
+  color: var(--ac-cocoa-dim);
+  padding: 6px 0;
 }
 
-.snow-lb-my-rank {
+.acnh-lb-me {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-  padding: 6px 9px;
-  border-radius: 11px;
-  background: linear-gradient(90deg, rgba(247, 207, 115, 0.28) 0%, rgba(242, 131, 75, 0.2) 100%);
-  border: 1px solid rgba(255, 224, 138, 0.58);
-  box-shadow: inset 0 1px 0 rgba(255, 248, 220, 0.35), 0 4px 12px rgba(242, 165, 65, 0.16);
+  padding: 5px 8px 3px;
+  border-top: 1.5px dashed rgba(138, 113, 88, 0.25);
   font-size: 12px;
-  font-weight: 700;
-  color: #fff6dc;
+  font-weight: 800;
+  color: var(--ac-cocoa);
 }
 
-.snow-lb-my-rank-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-.snow-lb-my-rank-val {
-  color: #ffe287;
-  font-weight: 900;
-}
-
-.snow-lb-my-rank-score {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: #ffe8a3;
-}
-
-/* ---------- Center Floating Banner Stack (Never Collides!) ---------- */
+/* ---------- Center Floating Bubbles ---------- */
 .snow-banner-stack {
   position: fixed;
-  top: calc(max(14px, env(safe-area-inset-top)) + 56px);
+  top: max(16px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
-  z-index: 30;
+  gap: 6px;
+  z-index: 26;
   pointer-events: none;
-  max-width: calc(100vw - 32px);
+  max-width: min(360px, calc(100vw - 260px));
 }
 
-/* Fever Time Global Event Banner */
-.snow-fever-banner {
-  position: relative;
+.acnh-fever {
+  padding: 6px 16px;
+  background: linear-gradient(135deg, #ffe785 0%, #ffbe5c 100%);
+  color: #5a3808;
+  font-size: 13px;
+  font-weight: 900;
+  animation: acnhBannerIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acnh-powerup {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 18px;
-  border-radius: var(--sn-radius-pill);
-  background: linear-gradient(120deg, #ff6d91 0%, #ffb347 32%, #ffe97d 52%, #5ce8c6 78%, #7cb8ff 100%);
-  background-size: 260% 100%;
-  border: 1.5px solid rgba(255, 252, 232, 0.92);
-  box-shadow:
-    0 4px 0 rgba(124, 58, 12, 0.38),
-    0 0 26px rgba(255, 210, 96, 0.72),
-    0 10px 28px rgba(255, 130, 118, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  color: #2c1604;
-  font-size: 13.5px;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  animation: snowBannerIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), snowFeverShift 3.2s linear infinite;
-}
-
-.snow-fever-text {
-  text-shadow: 0 1px 0 rgba(255, 255, 244, 0.65);
-}
-
-/* Active Powerup Countdown Pill */
-.snow-powerup-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5.5px 14px;
-  border-radius: var(--sn-radius-pill);
-  overflow: hidden;
-  background: rgba(14, 28, 48, 0.78);
-  border-color: color-mix(in srgb, var(--pu-color, #52f0ba) 78%, #ffffff 22%);
-  box-shadow:
-    0 0 18px color-mix(in srgb, var(--pu-color, #52f0ba) 52%, transparent),
-    0 6px 20px rgba(7, 16, 32, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  padding: 6px 14px;
   font-size: 12.5px;
   font-weight: 800;
-  color: #fffdf8;
-  white-space: nowrap;
-  animation: snowBannerIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), snowPowerupPulse 1.5s ease-in-out infinite alternate;
+  animation: acnhBannerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.snow-powerup-glow {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--pu-color, #52f0ba);
-  box-shadow: 0 0 10px var(--pu-color, #52f0ba);
-  flex: 0 0 auto;
-}
-
-.snow-powerup-emoji {
-  font-size: 14px;
-  line-height: 1;
-}
-
-.snow-powerup-label {
-  color: #fffdf8;
-}
-
-.snow-powerup-timer {
-  padding: 1.5px 7px;
-  border-radius: var(--sn-radius-pill);
-  background: color-mix(in srgb, var(--pu-color, #52f0ba) 28%, rgba(8, 18, 34, 0.6));
-  border: 1px solid color-mix(in srgb, var(--pu-color, #52f0ba) 55%, transparent);
-  color: #fff8de;
-  font-size: 11.5px;
-  font-weight: 900;
-}
-
-/* Combo Banner */
-.snow-combo-banner {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 16px;
-  border-radius: var(--sn-radius-pill);
-  background: linear-gradient(135deg, #de4352 0%, #f18345 55%, #f6c453 100%);
-  border: 1.5px solid rgba(255, 247, 214, 0.85);
-  box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 10px 28px rgba(241, 131, 69, 0.5), inset 0 1px 0 rgba(255, 255, 240, 0.65);
-  color: #fffdf7;
-  font-size: 14px;
-  font-weight: 900;
-  letter-spacing: 0.03em;
-  text-shadow: 0 1.5px 3px rgba(84, 16, 18, 0.45);
-  white-space: nowrap;
-  animation: snowComboPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.snow-combo-banner.is-super {
-  background: linear-gradient(135deg, #b92d4e 0%, #df4957 30%, #f5b947 75%, #ffe99e 100%);
-  animation: snowComboPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1), snowComboGlow 0.9s ease-in-out infinite alternate;
-}
-
-.snow-combo-mult {
-  font-size: 16px;
-  color: #fff6ba;
-}
-
-/* Build Step Banner */
-.snow-build-tip {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 16px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #effff7;
-  background: rgba(15, 62, 52, 0.84);
-  border-color: rgba(114, 242, 198, 0.68);
-  box-shadow: 0 0 22px rgba(72, 224, 174, 0.34), 0 8px 22px rgba(7, 16, 32, 0.34), inset 0 1px 0 rgba(218, 255, 240, 0.42);
-  white-space: nowrap;
-  animation: snowBannerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1), snowBuildGlow 2s ease-in-out infinite alternate;
-}
-
-.snow-build-tip-text {
-  line-height: 1.2;
-}
-
-.snow-build-pips {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.snow-build-pip {
+.acnh-pu-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.26);
-  transition: transform 0.2s ease, background 0.2s ease;
+  background: var(--pu-color, #5cc5a4);
 }
 
-.snow-build-pip.done {
-  background: #67f0be;
-  box-shadow: 0 0 8px rgba(103, 240, 190, 0.75);
+.acnh-pu-time {
+  color: var(--ac-cocoa-dim);
+  font-size: 11.5px;
 }
 
-.snow-build-pip.current {
-  background: var(--sn-gold);
-  transform: scale(1.25);
-  box-shadow: 0 0 8px rgba(247, 207, 115, 0.85);
+.acnh-combo {
+  padding: 5px 14px;
+  background: #ffece8;
+  color: var(--ac-coral-deep);
+  font-size: 13.5px;
+  font-weight: 900;
+  animation: acnhPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Toast Notification */
-.snow-toast {
+.acnh-combo.is-super {
+  background: linear-gradient(135deg, #ffe17d 0%, #ff9d76 100%);
+  color: #542d0d;
+}
+
+.acnh-build-tip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 18px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff6d9;
-  background: rgba(16, 30, 52, 0.8);
-  border-color: rgba(247, 207, 115, 0.48);
+  gap: 8px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  border-color: #a6ebd5;
+  animation: acnhBannerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acnh-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.acnh-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e5d8c0;
+}
+
+.acnh-pip.done { background: var(--ac-mint); }
+.acnh-pip.current { background: var(--ac-gold-deep); transform: scale(1.2); }
+
+.acnh-toast {
+  padding: 6px 16px;
+  font-size: 12.5px;
+  font-weight: 800;
   white-space: nowrap;
-  animation: snowBannerIn 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: acnhBannerIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Standalone fallback position if rendered directly outside stack (back-compat) */
-.snow-arena-root > .snow-build-tip {
-  position: fixed;
-  top: 72px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 26;
-  pointer-events: none;
-}
-
-.snow-arena-root > .snow-toast {
-  position: fixed;
-  top: 76px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 40;
-  pointer-events: none;
-}
-
-/* ---------- Floating Charge Bar ---------- */
+/* ---------- Minimal Charge Gauge ---------- */
 .snow-charge-wrap {
   position: fixed;
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 78px));
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 72px));
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
   z-index: 26;
   pointer-events: none;
-  animation: snowFadeUp 0.14s ease;
 }
 
-.snow-charge-label {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--sn-snow);
-  text-shadow: 0 1px 6px rgba(7, 16, 32, 0.85);
-}
-
-.snow-charge-label.is-max {
-  color: #ffe28c;
-}
-
-.snow-charge-bar {
-  position: relative;
-  width: 184px;
-  height: 11px;
-  padding: 1.5px;
-  border-radius: var(--sn-radius-pill);
-  background: rgba(10, 20, 38, 0.72);
-  border: 1.5px solid rgba(255, 250, 238, 0.48);
-  box-shadow: 0 6px 18px rgba(7, 16, 32, 0.42);
+.acnh-charge-bar {
+  width: 148px;
+  height: 12px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--ac-cream-solid);
+  border: 2px solid #fff;
+  box-shadow: var(--ac-lip), var(--ac-shadow);
   overflow: hidden;
-  pointer-events: none;
 }
 
-.snow-arena-root > .snow-charge-bar {
-  position: fixed;
-  bottom: 88px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 25;
+.acnh-charge-bar.is-hot {
+  box-shadow: 0 0 0 3px rgba(248, 210, 98, 0.55), var(--ac-lip), var(--ac-shadow);
 }
 
-.snow-charge-bar.is-hot {
-  border-color: rgba(255, 224, 138, 0.9);
-  box-shadow: 0 0 18px rgba(242, 131, 75, 0.65), 0 6px 18px rgba(7, 16, 32, 0.42);
-}
-
-.snow-charge-fill {
+.acnh-charge-fill {
   height: 100%;
-  border-radius: var(--sn-radius-pill);
-  background: linear-gradient(90deg, #9be6ff 0%, #f7d66b 58%, #f05d5e 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  transition: width 0.045s linear;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7cc9f2 0%, #f8d262 52%, #f2786d 100%);
+  transition: width 0.04s linear;
 }
 
-/* ---------- Bottom HUD Bar ---------- */
+/* ---------- Bottom HUD ---------- */
 .snow-hud-bottom {
   position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(14px, env(safe-area-inset-bottom));
   left: max(16px, env(safe-area-inset-left));
   right: max(16px, env(safe-area-inset-right));
   display: flex;
@@ -847,213 +537,156 @@
   pointer-events: auto;
 }
 
-/* Desktop Keyboard Hints */
-.snow-key-hints {
-  padding: 7px 12px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: rgba(246, 250, 255, 0.92);
+.acnh-keys {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-  max-width: calc(100vw - 290px);
-  overflow: hidden;
+  gap: 5px;
+  padding: 5px 9px;
 }
 
-.snow-key-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-.snow-key-sep {
-  color: rgba(255, 249, 236, 0.42);
+.acnh-keys kbd {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--ac-cream-soft);
+  color: var(--ac-cocoa);
+  font-size: 10.5px;
   font-weight: 800;
-  font-size: 11px;
-  line-height: 1;
+  font-family: inherit;
+  border-bottom: 2px solid rgba(138, 113, 88, 0.22);
 }
 
-.snow-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5px 5.5px;
-  min-width: 20px;
-  border-radius: 5.5px;
-  background: rgba(255, 252, 245, 0.16);
-  border: 1px solid rgba(255, 252, 245, 0.3);
-  border-bottom-width: 2px;
-  font-size: 10px;
-  font-weight: 800;
-  color: #fff6dc;
-  line-height: 1.2;
-}
-
-/* Bottom-Right Cluster: Emotes + Actions */
 .snow-bottom-right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 9px;
-}
-
-.snow-emotes {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px;
-  border-radius: var(--sn-radius-pill);
-}
-
-.snow-emotes button {
-  position: relative;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
-  height: 35px;
-  padding: 0 10px;
-  min-width: 35px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 15px;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
-}
-
-.snow-emote-text {
-  font-size: 11px;
-  font-weight: 700;
-  color: rgba(255, 252, 245, 0.9);
-  white-space: nowrap;
-}
-
-.snow-emotes button:hover {
-  transform: translateY(-2px) scale(1.06);
-  background: rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 244, 214, 0.45);
-}
-
-.snow-emotes button:active {
-  transform: scale(0.92);
-}
-
-/* Game Action Buttons */
-.snow-game-btns {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
   gap: 8px;
 }
 
-.snow-cta-btn {
+.acnh-emotes {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.acnh-emoji-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid var(--ac-rim);
+  background: var(--ac-cream);
+  box-shadow: var(--ac-lip), var(--ac-shadow);
+  cursor: pointer;
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acnh-emoji-btn:hover {
+  transform: translateY(-3px) scale(1.1);
+}
+
+.acnh-emoji-btn:active {
+  transform: scale(0.92);
+}
+
+.snow-game-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.acnh-pill-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 44px;
-  padding: 0 16px;
-  border-radius: var(--sn-radius-pill);
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.01em;
-  cursor: pointer;
   white-space: nowrap;
-  transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background 0.2s ease, border-color 0.2s ease;
-  box-shadow: 0 3px 0 rgba(7, 16, 32, 0.42), var(--sn-shadow), var(--sn-highlight);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.snow-cta-btn:hover {
+.acnh-pill-btn:hover {
   transform: translateY(-2px);
 }
 
-.snow-cta-btn:active {
-  transform: translateY(1.5px) scale(0.96);
-  box-shadow: 0 1px 0 rgba(7, 16, 32, 0.42), 0 4px 12px rgba(7, 16, 32, 0.28);
+.acnh-pill-btn:active {
+  transform: translateY(1.5px) scale(0.95);
 }
 
-.snow-cta-btn.jump-btn {
-  width: 44px;
+.acnh-pill-btn.is-build {
+  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.55), var(--ac-shadow);
+  text-shadow: 0 1px 1px rgba(24, 92, 70, 0.3);
+}
+
+.acnh-pill-btn.is-build.is-active {
+  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
+  color: #5b3d00;
+  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.55), var(--ac-shadow);
+  text-shadow: none;
+}
+
+.acnh-pill-btn.is-throw {
+  background: linear-gradient(180deg, #ff998f 0%, var(--ac-coral) 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(176, 62, 52, 0.55), var(--ac-shadow);
+  text-shadow: 0 1px 1px rgba(120, 28, 22, 0.3);
+}
+
+.acnh-pill-btn.is-jump {
+  display: none;
+  width: 40px;
   padding: 0;
-  background: rgba(23, 47, 79, 0.72);
-  border-color: rgba(214, 236, 255, 0.4);
-  color: #e8f5ff;
-}
-
-.snow-cta-btn.cancel-btn {
-  background: rgba(68, 25, 36, 0.8);
-  border-color: rgba(255, 160, 170, 0.45);
-  color: #ffd6dc;
-  height: 42px;
-  padding: 0 13px;
-  font-size: 12.5px;
-}
-
-.snow-cta-btn.cancel-btn:hover {
-  background: rgba(110, 34, 50, 0.9);
-}
-
-.snow-cta-btn.build-btn {
-  background: rgba(21, 52, 61, 0.74);
-  border-color: rgba(164, 235, 214, 0.36);
-}
-
-.snow-cta-btn.build-active {
-  background: linear-gradient(135deg, #35c294 0%, var(--sn-pine) 55%, var(--sn-pine-deep) 100%);
-  border-color: rgba(196, 255, 234, 0.78);
+  background: linear-gradient(180deg, #9ed8f8 0%, var(--ac-sky) 100%);
   color: #fff;
-  box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 26px rgba(43, 165, 126, 0.5), inset 0 1px 0 rgba(230, 255, 245, 0.55);
-  animation: snowBuildPulse 1.8s ease-in-out infinite;
+  box-shadow: 0 3px 0 rgba(56, 130, 178, 0.52), var(--ac-shadow);
 }
 
-.snow-build-step-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
-  font-size: 11px;
-  font-weight: 800;
-}
-
-.snow-cta-btn.throw-btn {
-  background: linear-gradient(135deg, #ff7078 0%, var(--sn-berry) 48%, var(--sn-coral) 100%);
-  border-color: rgba(255, 236, 212, 0.72);
-  color: #fff;
-  padding: 0 19px;
-  box-shadow: 0 3px 0 rgba(138, 25, 40, 0.72), 0 10px 26px rgba(223, 73, 87, 0.48), inset 0 1px 0 rgba(255, 240, 224, 0.58);
-  text-shadow: 0 1px 2px rgba(92, 14, 24, 0.36);
-}
-
-.snow-cta-btn.throw-btn:hover {
-  background: linear-gradient(135deg, #ff8188 0%, #e75361 48%, #f59058 100%);
-}
-
-.snow-cta-btn.accent-cta {
+.acnh-pill-btn.is-mint-cta {
   width: 100%;
-  background: linear-gradient(135deg, #ffe08a 0%, var(--sn-gold) 50%, var(--sn-gold-deep) 100%);
-  border-color: rgba(255, 246, 216, 0.72);
-  color: #2c1b06;
-  box-shadow: 0 3px 0 rgba(164, 98, 22, 0.6), 0 8px 22px rgba(232, 156, 60, 0.35), inset 0 1px 0 rgba(255, 255, 244, 0.65);
+  height: 42px;
+  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.5);
 }
 
-/* ---------- Virtual Thumbstick (Mobile <= 780px) ---------- */
+.acnh-pill-btn.is-gold-cta {
+  width: 100%;
+  height: 42px;
+  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
+  color: #5b3d00;
+  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.5);
+}
+
+.acnh-pill-btn.is-mini-btn {
+  height: 40px;
+  padding: 0 14px;
+  background: var(--ac-mint);
+  color: #fff;
+  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.45);
+}
+
+/* ---------- Plush Cream Virtual Joystick (Mobile) ---------- */
 .snow-joystick {
   position: relative;
-  width: 98px;
-  height: 98px;
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.14), rgba(14, 29, 49, 0.52) 72%);
-  border: 2px solid rgba(255, 250, 238, 0.34);
-  box-shadow: 0 10px 26px rgba(6, 15, 30, 0.36), inset 0 2px 10px rgba(7, 16, 32, 0.34);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 250, 236, 0.72);
+  border: 2.5px solid #fff;
+  box-shadow: var(--ac-lip), var(--ac-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: none;
   touch-action: none;
   flex: 0 0 auto;
@@ -1061,318 +694,208 @@
 
 .snow-joy-ring {
   position: absolute;
-  inset: 12px;
+  inset: 14px;
   border-radius: 50%;
-  border: 1px dashed rgba(255, 252, 245, 0.22);
+  border: 2px dashed rgba(92, 197, 164, 0.45);
   pointer-events: none;
 }
-
-.snow-joy-dot {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(255, 250, 238, 0.42);
-  pointer-events: none;
-}
-
-.snow-joy-dot.n { top: 6px; left: 50%; transform: translateX(-50%); }
-.snow-joy-dot.s { bottom: 6px; left: 50%; transform: translateX(-50%); }
-.snow-joy-dot.w { left: 6px; top: 50%; transform: translateY(-50%); }
-.snow-joy-dot.e { right: 6px; top: 50%; transform: translateY(-50%); }
 
 .snow-joystick-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #eef6ff 62%, #c9def5 100%);
-  border: 2px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 5px 14px rgba(8, 18, 36, 0.38), inset 0 -2px 4px rgba(96, 130, 174, 0.28);
+  background: linear-gradient(180deg, #ffffff 0%, #f4ebd8 100%);
+  border: 2.5px solid var(--ac-mint);
+  box-shadow: 0 4px 10px rgba(74, 58, 38, 0.25);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* ---------- Modals (Wardrobe & Room Invite QR) ---------- */
+/* ---------- ACNH Parchment Modals ---------- */
 .snow-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(6, 15, 29, 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(46, 36, 26, 0.42);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 60;
   padding: 16px;
-  animation: snowFadeIn 0.18s ease;
 }
 
-.snow-modal {
+.acnh-modal {
   width: 100%;
-  max-width: 392px;
+  max-width: 348px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
-  border-radius: 26px;
-  padding: 20px 20px 18px;
-  background: linear-gradient(160deg, rgba(22, 43, 72, 0.92) 0%, rgba(12, 26, 46, 0.95) 100%);
-  border: 1.5px solid rgba(255, 249, 236, 0.28);
-  box-shadow: var(--sn-shadow-lg), inset 0 1px 0 rgba(255, 253, 247, 0.26);
-  color: var(--sn-snow);
+  border-radius: 30px;
+  padding: 20px;
+  background: var(--ac-cream-solid);
+  border: 3px solid #fff;
+  box-shadow: 0 6px 0 rgba(138, 108, 72, 0.22), var(--ac-shadow-lg);
+  color: var(--ac-cocoa);
   display: flex;
   flex-direction: column;
   gap: 14px;
-  animation: snowModalPop 0.26s cubic-bezier(0.34, 1.4, 0.64, 1);
+  animation: acnhCardIn 0.24s cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
-.snow-modal-head {
+.acnh-modal-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
 }
 
-.snow-modal-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.snow-modal-head h3 {
+.acnh-modal-head h3 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 800;
-  color: #fff6de;
-  letter-spacing: 0.01em;
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ac-cocoa);
 }
 
-.snow-close {
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--sn-snow);
+.acnh-close {
   width: 32px;
   height: 32px;
   border-radius: 50%;
+  border: 0;
+  background: var(--ac-cream-soft);
+  color: var(--ac-cocoa);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.snow-close:hover {
-  background: rgba(255, 255, 255, 0.2);
-  transform: rotate(90deg);
-}
-
-.snow-field {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.snow-field-label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--sn-text-dim);
-}
-
-.snow-input {
+.acnh-input {
   width: 100%;
-  border-radius: 13px;
-  border: 1.5px solid rgba(255, 250, 238, 0.24);
-  background: rgba(7, 17, 32, 0.62);
-  color: var(--sn-snow);
-  padding: 10px 13px;
+  height: 42px;
+  border-radius: 999px;
+  border: 2px solid #e6d7bb;
+  background: #fffdf7;
+  color: var(--ac-cocoa);
+  padding: 0 16px;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   outline: none;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  box-sizing: border-box;
 }
 
-.snow-input::placeholder {
-  color: rgba(220, 234, 250, 0.45);
+.acnh-input:focus {
+  border-color: var(--ac-mint);
 }
 
-.snow-input:focus {
-  border-color: var(--sn-gold);
-  box-shadow: 0 0 0 3px rgba(247, 207, 115, 0.2);
-}
-
-.snow-input-row {
-  display: flex;
-  gap: 8px;
-}
-
-.snow-input-row .snow-input {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.snow-input-hint {
-  font-size: 11px;
-  color: #ffb8b8;
-  margin-top: -2px;
-}
-
-/* 8 Kenney Character Picker Grid */
-.snow-char-grid {
+.acnh-char-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
 
-.snow-char-card {
+.acnh-char-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
-  padding: 9px 4px 8px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(255, 250, 238, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(244, 249, 255, 0.88);
+  gap: 4px;
+  padding: 8px 4px;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  background: var(--ac-cream-soft);
+  color: var(--ac-cocoa);
   cursor: pointer;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, border-color 0.16s ease;
+  transition: transform 0.14s ease;
 }
 
-.snow-char-card:hover {
+.acnh-char-card:hover {
   transform: translateY(-2px);
-  background: rgba(255, 255, 255, 0.13);
 }
 
-.snow-char-card.active {
-  background: linear-gradient(180deg, rgba(247, 207, 115, 0.24), rgba(242, 131, 75, 0.14));
-  border-color: var(--sn-gold);
-  box-shadow: 0 0 0 2px rgba(247, 207, 115, 0.24), 0 6px 14px rgba(0, 0, 0, 0.22);
-  color: #fff6dc;
+.acnh-char-card.active {
+  background: #e4f7f0;
+  border-color: var(--ac-mint);
 }
 
-.snow-char-avatar {
+.acnh-char-dot {
   position: relative;
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.72);
-  box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.22), 0 4px 10px rgba(0, 0, 0, 0.26);
+  border: 2px solid #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 
-.snow-char-check {
+.acnh-char-check {
   position: absolute;
   right: -4px;
   bottom: -4px;
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: var(--sn-gold);
-  color: #2b1a06;
+  background: var(--ac-mint);
+  color: #fff;
+  border: 1.5px solid #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1.5px solid #162943;
 }
 
-.snow-char-label {
+.acnh-char-label {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
 }
 
-/* Back-compat Swatches */
-.snow-swatches {
+.acnh-room-row {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
-.snow-swatch {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.35);
-  cursor: pointer;
-  transition: transform 0.15s ease;
-}
-
-.snow-swatch.active {
-  transform: scale(1.16);
-  border-color: #fff;
-  box-shadow: 0 0 0 2px var(--sn-gold);
-}
-
-/* Room Invite Info & QR Box */
-.snow-room-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  align-self: flex-start;
-  padding: 5px 11px;
-  border-radius: var(--sn-radius-pill);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--sn-border-soft);
+.acnh-err {
   font-size: 11.5px;
-  font-weight: 700;
-  color: #dcf2ff;
+  color: var(--ac-coral-deep);
+  margin-top: -8px;
 }
 
-.snow-invite-desc {
-  font-size: 12.5px;
-  line-height: 1.58;
-  color: rgba(235, 244, 255, 0.86);
-  margin: 0;
-}
-
-.snow-qr-box {
+.acnh-qr-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   padding: 14px;
-  border-radius: 18px;
-  background: rgba(255, 253, 247, 0.08);
-  border: 1px solid var(--sn-border-soft);
+  border-radius: 22px;
+  background: var(--ac-cream-soft);
 }
 
-.snow-qr-frame {
-  width: 176px;
-  height: 176px;
+.acnh-qr-frame {
   padding: 8px;
   border-radius: 16px;
-  background: #fffcf5;
-  box-shadow: 0 8px 24px rgba(5, 13, 28, 0.35);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: #fffaf0;
+  box-shadow: 0 4px 12px rgba(91, 70, 52, 0.14);
 }
 
-.snow-qr-box img {
-  width: 160px;
-  height: 160px;
+.acnh-qr-frame img {
   display: block;
+  width: 152px;
+  height: 152px;
   border-radius: 8px;
 }
 
-.snow-qr-room {
+.acnh-qr-room {
   font-size: 12px;
-  font-weight: 700;
-  color: var(--sn-gold);
+  font-weight: 800;
+  color: var(--ac-cocoa-dim);
 }
 
-.snow-qr-hint {
-  font-size: 11.5px;
-  color: var(--sn-text-dim);
-  text-align: center;
-}
-
-/* ---------- Asset Loading Overlay ---------- */
+/* ---------- Cozy Island Loading Splash ---------- */
 .snow-loading-overlay {
   position: fixed;
   inset: 0;
@@ -1381,11 +904,8 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at 50% 38%, rgba(33, 66, 112, 0.92), rgba(11, 24, 44, 0.96));
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  opacity: 1;
-  transition: opacity 0.55s ease, visibility 0.55s ease;
+  background: linear-gradient(180deg, #9dd5e6 0%, #eaf6f9 100%);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
 }
 
 .snow-loading-overlay.is-done {
@@ -1394,447 +914,143 @@
   pointer-events: none;
 }
 
-.snow-loading-card {
-  width: min(320px, 100%);
-  border-radius: 26px;
+.acnh-loading-card {
+  width: min(260px, 100%);
+  border-radius: 30px;
   padding: 26px 24px 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  text-align: center;
-  background: linear-gradient(160deg, rgba(25, 50, 84, 0.82), rgba(14, 29, 49, 0.88));
-  border: 1.5px solid rgba(255, 250, 238, 0.28);
-  box-shadow: var(--sn-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: var(--ac-cream-solid);
+  border: 3px solid #fff;
+  box-shadow: 0 6px 0 rgba(124, 94, 62, 0.2), var(--ac-shadow-lg);
 }
 
-.snow-loading-icon {
+.acnh-loading-icon {
   width: 52px;
   height: 52px;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(223, 73, 87, 0.88), rgba(242, 131, 75, 0.88));
-  border: 2px solid rgba(255, 246, 218, 0.72);
-  box-shadow: 0 8px 24px rgba(223, 73, 87, 0.42);
+  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #fffdf8;
-  animation: snowSpinSlow 5.5s linear infinite;
+  animation: acnhSpin 5s linear infinite;
 }
 
-.snow-loading-title {
+.acnh-loading-title {
   margin: 0;
-  font-size: 16.5px;
-  font-weight: 800;
-  color: #fff6dc;
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ac-cocoa);
 }
 
-.snow-loading-sub {
-  margin: -6px 0 0;
-  font-size: 12px;
-  color: var(--sn-text-dim);
-}
-
-.snow-loading-track {
+.acnh-loading-track {
   width: 100%;
   height: 12px;
   padding: 2px;
-  border-radius: var(--sn-radius-pill);
-  background: rgba(7, 16, 30, 0.65);
-  border: 1px solid rgba(255, 250, 238, 0.26);
+  border-radius: 999px;
+  background: var(--ac-cream-soft);
   overflow: hidden;
 }
 
-.snow-loading-fill {
+.acnh-loading-fill {
   height: 100%;
-  border-radius: var(--sn-radius-pill);
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--sn-pine) 0px,
-    var(--sn-pine) 10px,
-    #4bd4a6 10px,
-    #4bd4a6 20px
-  );
+  border-radius: 999px;
+  background: repeating-linear-gradient(-45deg, var(--ac-mint) 0 10px, #8ce8ca 10px 20px);
   background-size: 28px 28px;
-  animation: snowStripeMove 0.9s linear infinite;
+  animation: acnhStripe 0.9s linear infinite;
   transition: width 0.12s ease-out;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-.snow-loading-pct {
+.acnh-loading-pct {
   font-size: 12.5px;
-  font-weight: 800;
-  color: var(--sn-gold);
+  font-weight: 900;
+  color: var(--ac-cocoa-dim);
 }
 
 /* ---------- Animations ---------- */
-@keyframes snowDotPulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.18); opacity: 0.78; }
-}
-
-@keyframes snowScorePop {
+@keyframes acnhPop {
   0% { transform: scale(1); }
-  45% { transform: scale(1.26); color: #fff0a8; }
+  50% { transform: scale(1.18); }
   100% { transform: scale(1); }
 }
 
-@keyframes snowComboPop {
-  0% { opacity: 0; transform: scale(0.65) translateY(-8px); }
-  65% { opacity: 1; transform: scale(1.08) translateY(0); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes snowComboGlow {
-  from { box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 8px 24px rgba(245, 185, 71, 0.45); }
-  to { box-shadow: 0 4px 0 rgba(138, 30, 42, 0.55), 0 10px 34px rgba(255, 230, 130, 0.8); }
-}
-
-@keyframes snowBuildPulse {
-  0%, 100% { box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 24px rgba(43, 165, 126, 0.48), inset 0 1px 0 rgba(230, 255, 245, 0.55); }
-  50% { box-shadow: 0 3px 0 rgba(13, 86, 63, 0.75), 0 8px 34px rgba(103, 240, 190, 0.78), inset 0 1px 0 rgba(230, 255, 245, 0.7); }
-}
-
-@keyframes snowBannerIn {
-  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes snowCardIn {
+@keyframes acnhBannerIn {
   from { opacity: 0; transform: translateY(-6px) scale(0.94); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes snowFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@keyframes acnhCardIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.92); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes snowFadeUp {
-  from { opacity: 0; transform: translate(-50%, 6px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-
-@keyframes snowModalPop {
-  from { opacity: 0; transform: scale(0.9) translateY(14px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes snowSpinSlow {
+@keyframes acnhSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
 
-@keyframes snowStripeMove {
+@keyframes acnhStripe {
   from { background-position: 0 0; }
   to { background-position: 28px 0; }
 }
 
-@keyframes snowFeverShift {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+@keyframes acnhFloat {
+  0% { opacity: 0; transform: translate(-50%, -20%) scale(0.6); }
+  20% { opacity: 1; transform: translate(-50%, -72%) scale(1.16); }
+  100% { opacity: 0; transform: translate(-50%, -170%) scale(0.95); }
 }
 
-@keyframes snowPowerupPulse {
-  from { transform: scale(1); }
-  to { transform: scale(1.03); }
+@keyframes acnhFloatCrit {
+  0% { opacity: 0; transform: translate(-50%, -18%) scale(0.55) rotate(-5deg); }
+  20% { opacity: 1; transform: translate(-50%, -78%) scale(1.3) rotate(3deg); }
+  100% { opacity: 0; transform: translate(-50%, -195%) scale(0.96); }
 }
 
-@keyframes snowBuildGlow {
-  from { box-shadow: 0 0 16px rgba(72, 224, 174, 0.26), 0 8px 22px rgba(7, 16, 32, 0.32), inset 0 1px 0 rgba(218, 255, 240, 0.38); }
-  to { box-shadow: 0 0 28px rgba(103, 240, 190, 0.52), 0 8px 24px rgba(7, 16, 32, 0.36), inset 0 1px 0 rgba(235, 255, 248, 0.52); }
-}
-
-@keyframes snowFloatPopup {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -28%) scale(0.55);
-  }
-  18% {
-    opacity: 1;
-    transform: translate(-50%, -72%) scale(1.18);
-  }
-  38% {
-    opacity: 1;
-    transform: translate(-50%, -88%) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -175%) scale(0.92);
-  }
-}
-
-@keyframes snowFloatPopupCrit {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -24%) scale(0.5) rotate(-6deg);
-  }
-  18% {
-    opacity: 1;
-    transform: translate(-50%, -78%) scale(1.32) rotate(3deg);
-  }
-  36% {
-    opacity: 1;
-    transform: translate(-50%, -96%) scale(1.08) rotate(-1deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -196%) scale(0.95) rotate(1deg);
-  }
-}
-
-/* ---------- Wide Desktop (>= 1024px): Minimal Floating Corner Pills ---------- */
-@media (min-width: 1024px) {
-  .snow-bottom-right {
-    gap: 6px;
-  }
-
-  .snow-emotes {
-    padding: 3.5px;
-    gap: 3px;
-    opacity: 0.92;
-    transition: opacity 0.2s ease;
-  }
-
-  .snow-emotes:hover {
-    opacity: 1;
-  }
-
-  .snow-emotes button {
-    height: 29px;
-    min-width: 29px;
-    padding: 0 7px;
-    font-size: 13.5px;
-  }
-
-  .snow-emote-text {
-    font-size: 10px;
-  }
-
-  .snow-game-btns {
-    gap: 6px;
-  }
-
-  .snow-cta-btn {
-    height: 32px;
-    padding: 0 11px;
-    font-size: 11.5px;
-    font-weight: 700;
-    gap: 4px;
-    box-shadow: 0 2px 0 rgba(7, 16, 32, 0.36), 0 6px 16px rgba(7, 16, 32, 0.24), var(--sn-highlight);
-  }
-
-  .snow-cta-btn.jump-btn {
-    display: none;
-  }
-
-  .snow-cta-btn.cancel-btn {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 11px;
-  }
-
-  .snow-cta-btn.throw-btn {
-    padding: 0 12px;
-    opacity: 0.94;
-  }
-
-  .snow-cta-btn.throw-btn:hover {
-    opacity: 1;
-  }
-
-  .snow-cta-btn.build-btn {
-    opacity: 0.9;
-  }
-
-  .snow-cta-btn.build-btn:hover {
-    opacity: 1;
-  }
-
-  .snow-build-step-tag {
-    font-size: 10px;
-    padding: 1px 5px;
-  }
-
-  .snow-cta-btn.accent-cta {
-    height: 42px;
-    font-size: 13.5px;
-    font-weight: 800;
-  }
-}
-
-@media (max-width: 1180px) and (min-width: 1024px) {
-  .snow-key-hints {
-    font-size: 10.5px;
-    gap: 4px;
-    padding: 6px 10px;
-    max-width: calc(100vw - 245px);
-  }
-
-  .snow-kbd {
-    font-size: 9.5px;
-    padding: 1px 4.5px;
-    min-width: 17px;
-  }
-
-  .snow-emote-text {
-    display: none;
-  }
-}
-
-/* ---------- Intermediate Tablets / Narrow Desktops (781px - 1023px) ---------- */
-@media (max-width: 1023px) {
-  .snow-stat-label,
-  .snow-profile-name {
-    display: none;
-  }
-
-  .snow-key-hints {
-    font-size: 10.5px;
-    gap: 4px;
-    padding: 6px 10px;
-    max-width: calc(100vw - 300px);
-  }
-
-  .snow-emote-text {
-    display: none;
-  }
-}
-
-@media (max-width: 900px) and (min-width: 781px) {
-  .snow-key-hints {
-    display: none;
-  }
-}
-
-/* ---------- Mobile & Compact Tablets (<= 780px, tuned for 390×844) ---------- */
+/* ---------- Mobile (<= 780px): Single Clean Top Row! ---------- */
 @media (max-width: 780px) {
   .snow-hud-top {
     top: max(10px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
     right: max(10px, env(safe-area-inset-right));
-    flex-wrap: wrap;
-    gap: 7px 6px;
-    align-items: center;
+    gap: 6px;
   }
 
-  .snow-brand-badge {
-    order: 1;
-    padding: 6px 11px;
-    font-size: 11.5px;
-    gap: 4px;
-  }
-
-  .snow-brand-badge svg {
-    width: 12px;
-    height: 12px;
-  }
-
-  .snow-actions-top {
-    order: 2;
-    gap: 4px;
-    margin-left: auto;
-  }
-
-  .snow-icon-btn {
-    height: 30px;
-    width: 30px;
-    padding: 0;
-  }
-
-  .snow-icon-btn.is-square {
-    width: 30px;
-  }
-
-  .snow-icon-btn .lbl-hide,
-  .snow-profile-name {
-    display: none;
-  }
-
-  .snow-icon-btn .snow-profile-dot {
-    width: 15px;
-    height: 15px;
-    border-width: 2px;
-  }
-
-  .snow-stats-pill {
-    order: 3;
-    font-size: 11px;
-    padding: 5.5px 10px;
-    gap: 7px;
-  }
-
-  .snow-stat-label {
-    display: none;
-  }
-
-  .snow-stat-sep {
-    height: 11px;
-  }
-
-  /* Position mobile leaderboard pill cleanly beside wrapped row-2 stats pill */
-  .snow-lb-wrap {
-    top: calc(max(10px, env(safe-area-inset-top)) + 47px);
-    right: max(10px, env(safe-area-inset-right));
-    z-index: 25;
-  }
-
-  .snow-lb-toggle {
-    height: 29px;
+  .acnh-stats {
+    height: 34px;
     padding: 0 10px;
-    font-size: 11px;
-  }
-
-  .snow-fever-banner {
+    gap: 7px;
     font-size: 12px;
-    padding: 5px 13px;
   }
 
-  .snow-powerup-pill {
-    font-size: 11.5px;
-    padding: 5px 11px;
+  .acnh-top-icons {
+    gap: 5px;
   }
 
-  .snow-float-popup {
-    font-size: 17px;
+  .acnh-circle {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
   }
 
-  .snow-float-popup.is-crit {
-    font-size: 20px;
+  .acnh-circle.is-cancel {
+    width: 36px;
+    height: 36px;
   }
 
-  .snow-lb-card {
-    width: min(216px, calc(100vw - 24px));
-    margin-top: 4px;
+  .snow-lb-wrap {
+    top: calc(max(10px, env(safe-area-inset-top)) + 42px);
+    right: max(10px, env(safe-area-inset-right));
   }
 
   .snow-banner-stack {
-    top: calc(max(10px, env(safe-area-inset-top)) + 86px);
-    max-width: calc(100vw - 24px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+    max-width: calc(100vw - 120px);
   }
 
-  .snow-build-tip {
-    font-size: 11.5px;
-    padding: 6px 12px;
-    gap: 7px;
-    max-width: calc(100vw - 24px);
-    white-space: normal;
-    text-align: center;
-  }
-
-  .snow-toast {
-    font-size: 12px;
-    padding: 6px 14px;
-  }
-
-  .snow-combo-banner {
-    font-size: 13px;
-    padding: 5px 14px;
-  }
-
-  /* Bottom bar switches from keyboard hints to virtual thumbstick */
-  .snow-key-hints {
+  .acnh-keys {
     display: none;
   }
 
@@ -1842,103 +1058,24 @@
     display: block;
   }
 
+  .acnh-pill-btn.is-jump {
+    display: inline-flex;
+  }
+
   .snow-hud-bottom {
     bottom: max(14px, env(safe-area-inset-bottom));
     left: max(12px, env(safe-area-inset-left));
     right: max(12px, env(safe-area-inset-right));
-    gap: 8px;
-  }
-
-  .snow-bottom-right {
-    gap: 7px;
-    max-width: calc(100vw - 130px);
-  }
-
-  .snow-emotes {
-    padding: 4px;
-    gap: 4px;
-  }
-
-  .snow-emotes button {
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    font-size: 16px;
-  }
-
-  .snow-emote-text {
-    display: none;
   }
 
   .snow-game-btns {
-    flex-wrap: wrap;
     gap: 6px;
   }
 
-  .snow-cta-btn {
+  .acnh-pill-btn {
     height: 40px;
     padding: 0 12px;
-    font-size: 12px;
-    gap: 4px;
-  }
-
-  .snow-cta-btn.jump-btn {
-    width: 40px;
-    padding: 0;
-  }
-
-  .snow-cta-btn.cancel-btn {
-    height: 36px;
-    padding: 0 11px;
-    font-size: 11.5px;
-  }
-
-  .snow-cta-btn.throw-btn {
-    padding: 0 14px;
-  }
-
-  .snow-charge-wrap {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 124px);
-  }
-
-  .snow-charge-bar {
-    width: 160px;
-    height: 10px;
-  }
-
-  .snow-char-grid {
-    gap: 6px;
-  }
-
-  .snow-char-card {
-    padding: 8px 3px 7px;
-  }
-
-  .snow-modal {
-    padding: 18px 16px 16px;
-    border-radius: 22px;
-  }
-}
-
-@media (max-width: 375px) {
-  .snow-brand-badge {
-    font-size: 11px;
-    padding: 5.5px 9px;
-  }
-
-  .snow-icon-btn {
-    height: 32px;
-    width: 32px;
-  }
-
-  .snow-joystick {
-    width: 88px;
-    height: 88px;
-  }
-
-  .snow-joystick-knob {
-    width: 40px;
-    height: 40px;
+    font-size: 12.5px;
   }
 }
 
