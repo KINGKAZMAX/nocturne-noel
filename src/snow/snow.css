@@ -143,53 +143,23 @@
   pointer-events: auto;
 }
 
-/* Mode Switcher: 雪地大雪仗 <-> 极光圣诞树 */
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: var(--sn-radius-pill);
-  flex: 0 0 auto;
-}
-
-.mode-switch button {
-  position: relative;
-  border: 0;
-  background: transparent;
-  color: rgba(244, 249, 255, 0.82);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  padding: 7px 14px;
-  border-radius: var(--sn-radius-pill);
-  cursor: pointer;
+/* Single Festive Brand Badge */
+.snow-brand-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
-  white-space: nowrap;
-}
-
-.mode-switch button:hover:not(.active) {
-  color: var(--sn-snow);
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.mode-switch button:active {
-  transform: scale(0.95);
-}
-
-.mode-switch button.active {
-  background: linear-gradient(135deg, var(--sn-berry) 0%, var(--sn-coral) 100%);
+  padding: 8px 15px;
+  border-radius: var(--sn-radius-pill);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   color: #fff;
+  background: linear-gradient(135deg, var(--sn-berry) 0%, var(--sn-coral) 100%);
+  border-color: rgba(255, 236, 212, 0.56);
   box-shadow: 0 3px 0 rgba(145, 28, 43, 0.65), 0 6px 18px rgba(223, 73, 87, 0.42), inset 0 1px 0 rgba(255, 238, 224, 0.45);
   text-shadow: 0 1px 2px rgba(96, 14, 24, 0.35);
-}
-
-.mode-switch button.tree-tab.active {
-  background: linear-gradient(135deg, var(--sn-pine) 0%, #3ec298 100%);
-  box-shadow: 0 3px 0 rgba(18, 92, 70, 0.7), 0 6px 18px rgba(43, 165, 126, 0.42), inset 0 1px 0 rgba(222, 255, 242, 0.45);
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
 /* Status / Metrics Pill */
@@ -1749,19 +1719,14 @@
     align-items: center;
   }
 
-  .mode-switch {
+  .snow-brand-badge {
     order: 1;
-    padding: 3px;
-    gap: 2px;
+    padding: 6px 11px;
+    font-size: 11.5px;
+    gap: 4px;
   }
 
-  .mode-switch button {
-    font-size: 10.5px;
-    padding: 5px 7px;
-    gap: 3px;
-  }
-
-  .mode-switch button svg {
+  .snow-brand-badge svg {
     width: 12px;
     height: 12px;
   }
@@ -1808,9 +1773,9 @@
     height: 11px;
   }
 
-  /* Position mobile leaderboard pill cleanly beside wrapped row-3 stats pill */
+  /* Position mobile leaderboard pill cleanly beside wrapped row-2 stats pill */
   .snow-lb-wrap {
-    top: calc(max(10px, env(safe-area-inset-top)) + 82px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 47px);
     right: max(10px, env(safe-area-inset-right));
     z-index: 25;
   }
@@ -1845,7 +1810,7 @@
   }
 
   .snow-banner-stack {
-    top: calc(max(10px, env(safe-area-inset-top)) + 122px);
+    top: calc(max(10px, env(safe-area-inset-top)) + 86px);
     max-width: calc(100vw - 24px);
   }
 
@@ -1956,9 +1921,9 @@
 }
 
 @media (max-width: 375px) {
-  .mode-switch button {
-    font-size: 10.5px;
-    padding: 5px 7px;
+  .snow-brand-badge {
+    font-size: 11px;
+    padding: 5.5px 9px;
   }
 
   .snow-icon-btn {

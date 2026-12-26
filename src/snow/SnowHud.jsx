@@ -11,7 +11,6 @@ import {
   Snowflake,
   Sparkles,
   Target,
-  TreePine,
   Trophy,
   User,
   Users,
@@ -57,8 +56,6 @@ function getInviteUrl(room) {
 }
 
 export function SnowHud({
-  viewMode = 'snow',
-  onSwitchToTree,
   profile,
   charOptions = [],
   onUpdateProfile,
@@ -74,7 +71,6 @@ export function SnowHud({
   activePowerup = null,
   feverTime = false,
   floatingPopups = [],
-  onOpenTreeWish,
   muted = false,
   onToggleMute,
   musicPlaying = false,
@@ -112,7 +108,6 @@ export function SnowHud({
   const clampedCharge = Math.max(0, Math.min(100, Math.round(chargePct ?? 0)))
   const activeCharIdx = profile?.charIdx ?? profile?.paletteIdx ?? 0
   const activeChar = charOptions[activeCharIdx] || charOptions[0] || null
-  const isTreeMode = viewMode === 'tree'
   const isDay = dayMode === 'day'
   const dayModeAttr = isDay ? 'day' : 'night'
   const onlineCount = onlineInfo?.count ?? 1
@@ -301,28 +296,9 @@ export function SnowHud({
 
       {/* Top Bar */}
       <header className={`snow-hud-top ${isDay ? 'is-day-mode' : ''}`} data-day-mode={dayModeAttr}>
-        <div className="snow-pill mode-switch" role="tablist" aria-label="场景切换">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!isTreeMode}
-            aria-label="切换到雪地大雪仗"
-            className={!isTreeMode ? 'active' : ''}
-          >
-            <Snowflake size={14} strokeWidth={2.4} aria-hidden="true" />
-            <span>雪地大雪仗</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isTreeMode}
-            aria-label="切换到极光圣诞树"
-            className={`tree-tab ${isTreeMode ? 'active' : ''}`}
-            onClick={onSwitchToTree}
-          >
-            <TreePine size={14} strokeWidth={2.3} aria-hidden="true" />
-            <span>极光圣诞树</span>
-          </button>
+        <div className="snow-pill snow-brand-badge" aria-label="圣诞雪地大雪仗">
+          <Snowflake size={14} strokeWidth={2.4} aria-hidden="true" />
+          <span>雪地大雪仗</span>
         </div>
 
         <div className="snow-pill snow-stats-pill" aria-label="雪场实时状态">
@@ -356,18 +332,6 @@ export function SnowHud({
         </div>
 
         <div className="snow-actions-top">
-          {typeof onOpenTreeWish === 'function' && (
-            <button
-              type="button"
-              className="snow-pill snow-icon-btn snow-wish-btn"
-              aria-label="打开圣诞树许愿"
-              onClick={onOpenTreeWish}
-            >
-              <Sparkles size={14} strokeWidth={2.4} aria-hidden="true" />
-              <span className="lbl-hide">许愿</span>
-            </button>
-          )}
-
           <button
             type="button"
             className={`snow-pill snow-icon-btn snow-day-btn ${isDay ? 'is-day' : 'is-night'}`}

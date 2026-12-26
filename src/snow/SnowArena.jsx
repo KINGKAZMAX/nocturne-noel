@@ -70,7 +70,7 @@ function lerpAngle(current, target, alpha) {
   return current + diff * alpha
 }
 
-export function SnowArena({ onSwitchToTree }) {
+export function SnowArena() {
   const mountRef = useRef(null)
   const localIdRef = useRef(makeId('me'))
   const bgmRef = useRef(null)
@@ -1952,9 +1952,6 @@ export function SnowArena({ onSwitchToTree }) {
       <audio ref={bgmRef} src={`${import.meta.env.BASE_URL}audio/silent-night-music-box.mp3`} loop preload="none" />
       <div ref={mountRef} className="snow-arena-canvas" />
       <SnowHud
-        viewMode="snow"
-        onSwitchToTree={onSwitchToTree}
-        onOpenTreeWish={onSwitchToTree}
         profile={profile}
         charOptions={CHAR_OPTIONS}
         onUpdateProfile={handleUpdateProfile}

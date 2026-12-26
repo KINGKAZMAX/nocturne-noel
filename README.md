@@ -1,16 +1,14 @@
-# Aurora Noël · 极光圣诞树（高定复刻与增强版）
+# 圣诞雪地大雪仗 · 多人联机 3D 雪村
 
-基于 MIT 开源项目 [Aurora Noël](https://github.com/EggPackage/aurora-noel)（`Copyright (c) 2026 wdaaaa`，详见 [LICENSE-Aurora-Noel.txt](./LICENSE-Aurora-Noel.txt)）进行高保真复刻与体验升级。
+点进来就能玩的零服务器多人联机 3D 雪地大雪仗小游戏，基于 **Three.js + Kenney CC0 3D 资产 + Trystero WebRTC P2P** 构建。
 
-## 渲染与核心特性
+## 核心玩法
 
-- **23 层真实程序化松针体积树**：`mergeGeometries` + `InstancedMesh` 构筑有前后遮挡的雪松层次，配 `TubeGeometry` 暖金螺旋灯串、3D 倒角五角星冠及底部红绿金礼盒群。
-- **实时 GLSL 极光星空与电影级 HDR 后期**：自定义纵向极光射线着色器、雪山与松林剪影、地面暖金反射光池、`ACESFilmicToneMapping(1.12)`、`RoomEnvironment` 金属反射、`UnrealBloomPass(0.31, 0.49, 0.59)` + `OutputPass`。
-- **定制冬日插画拍立得相框**：内置 4 张定制水粉风冬日明信片（极光雪屋、星辰列车、窗边可可、暮色市集）与 1 张冬夜初雪，并支持本地上传自定义照片（IndexedDB 存储）。
-- **零后端永久分享 + 二维码 + 竖版海报导出**：
-  - 将祝福语、4 套风格预设（`极光松夜 / 粉金星河 / 冰晶雪境 / 鎏金丝绒`）与展示模式直接编码进 URL Hash（`#gift=...`），无需任何服务器或 Netlify Functions，在 GitHub Pages 永久有效。
-  - 内置 `168px` 高清二维码生成与一键导出 `1080×1440` 竖版高清 PNG 圣诞海报。
-- **全本地零追踪静态资源**：已移除原仓库第三方统计脚本；内置 OFL 衬线字体、真实八音盒音频 `silent-night-music-box.mp3` 及可选本地 MediaPipe 手势控制模型（仅在用户主动开启手势时加载）。
+- **即时多人联机**：同设备多标签页通过 `BroadcastChannel` 秒级同步，跨设备通过 `Trystero` WebRTC P2P 自动直连，支持自定义房间号与二维码扫码邀约。
+- **抛物线蓄力打雪仗**：金色虚线抛物线瞄准弧线、左键蓄力巨球、雪堡掩体阻挡、击退翻倒动画、屏幕微震与 3D 投影飘字。
+- **空降神秘礼盒与金星狂热**：定时空降 `三连雪球`、`巨无霸球`、`极速冰鞋`、`雪球连发` 道具；定时开启 `x2` 得分金星狂热与天空烟花。
+- **三段式滚雪球堆雪人**：按 `B` 键滚大雪球叠加礼帽大雪人（`3/3` 半透明轮廓预览），完成奖励 `+3` 分并实时同步给其他在线玩家。
+- **暖夜 / 雪晨双天色**：默认暖夜极光雪村（含发光圣诞树、绕树三节蒸汽小火车、北欧木屋、冰裂纹滑冰湖与柔化圆雪花），按 `V` 键一键切换晴朗雪晨。
 
 ## 本地开发与构建
 
@@ -20,10 +18,8 @@ npm run dev
 npm run build
 ```
 
-## 开源许可
+## 开源许可与致谢
 
-本项目的 3D 渲染与基础交互基于 MIT 许可的 `Aurora Noël`（`Copyright (c) 2026 wdaaaa`），完整许可证见 [LICENSE-Aurora-Noel.txt](./LICENSE-Aurora-Noel.txt)；字体遵循 OFL 协议（见 `public/fonts/OFL-*.txt`）。
-
-## 多人雪地大雪仗（CC0 资产致谢）
-
-新增的「雪地大雪仗」模式使用了 **Kenney** 发布的 **CC0 1.0 Public Domain** 3D 美术资产（Holiday Kit 与 Mini Characters，来源 `https://kenney.nl` / 镜像 `shorepine/kenney`），以及 [Trystero](https://github.com/dmotz/trystero)（MIT）实现零服务器 WebRTC P2P 多人联机（搭配 `BroadcastChannel` 同机多标签瞬时同步）。
+- 3D 场景与角色模型：**Kenney** Holiday Kit 与 Mini Characters（**CC0 1.0 Public Domain**，来源 `https://kenney.nl` / 镜像 `shorepine/kenney`）。
+- 零服务器多人联机：[Trystero](https://github.com/dmotz/trystero)（MIT）。
+- 背景音乐与字体：`public/audio/silent-night-music-box.mp3` 与 OFL 协议字体（见 `public/fonts/OFL-*.txt`）。
