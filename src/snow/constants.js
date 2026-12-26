@@ -1,6 +1,28 @@
 export const WORLD_RADIUS = 58
 export const SNOW_TRAIL_SIZE = 768
 export const MAX_SNOWMEN = 38
+export const MAX_SNOWMAN_STACK = 7
+export const DEFAULT_SNOWMAN_DECOS = ['top-hat', 'scarf-red', 'carrot', 'twigs']
+
+export const SNOWMAN_DECOS = [
+  // Hats (mutually exclusive within slot)
+  { id: 'top-hat', label: '礼帽', emoji: '🎩', slot: 'hat' },
+  { id: 'santa-hat', label: '圣诞帽', emoji: '🎅', slot: 'hat' },
+  { id: 'bucket', label: '水桶', emoji: '🪣', slot: 'hat' },
+  { id: 'crown', label: '皇冠', emoji: '👑', slot: 'hat' },
+  { id: 'antlers', label: '鹿角', emoji: '🦌', slot: 'hat' },
+  // Neck (mutually exclusive within slot)
+  { id: 'scarf-red', label: '红围巾', emoji: '🧣', slot: 'neck', color: '#e0535f' },
+  { id: 'scarf-mint', label: '薄荷巾', emoji: '🌿', slot: 'neck', color: '#19c8b9' },
+  { id: 'scarf-gold', label: '金围巾', emoji: '✨', slot: 'neck', color: '#f7cd67' },
+  { id: 'bow', label: '蝴蝶结', emoji: '🎀', slot: 'neck', color: '#f48fb1' },
+  // Face / Arms / Extra
+  { id: 'carrot', label: '胡萝卜', emoji: '🥕', slot: 'nose' },
+  { id: 'shades', label: '墨镜', emoji: '🕶️', slot: 'eyes' },
+  { id: 'twigs', label: '树枝手', emoji: '🌿', slot: 'arm' },
+  { id: 'broom', label: '扫把', emoji: '🧹', slot: 'arm' },
+  { id: 'lights', label: '彩灯串', emoji: '💡', slot: 'extra' },
+]
 export const AI_COUNT = 12
 export const NPC_MIN_COUNT = 8
 export const NPC_MAX_COUNT = 14
@@ -93,8 +115,10 @@ export const RANDOM_PLAYER_NAMES = [
 export const EMOTES = [
   { id: 'laugh', label: '哈哈', emoji: '😆' },
   { id: 'snowman', label: '堆雪人', emoji: '⛄' },
-  { id: 'fight', label: '接招！', emoji: '❄️' },
-  { id: 'merry', label: '圣诞快乐', emoji: '🎄' },
+  { id: 'fight', label: '接招', emoji: '❄️' },
+  { id: 'merry', label: '圣诞', emoji: '🎄' },
+  { id: 'fire', label: '厉害', emoji: '🔥' },
+  { id: 'love', label: '喜欢', emoji: '❤️' },
 ]
 
 export const POWERUP_TYPES = [

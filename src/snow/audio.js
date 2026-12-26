@@ -1,3 +1,5 @@
+import { speakAnimalese } from './animalese'
+
 class SnowAudio {
   constructor() {
     this.ctx = null
@@ -609,6 +611,134 @@ class SnowAudio {
       // Playful bowling-pin wood/bell clack
       this._tone(ctx, t + 0.025, { type: 'triangle', freq: 784, freqEnd: 520, vol: 0.075, attack: 0.005, dur: 0.11 })
       this._tone(ctx, t + 0.06, { type: 'sine', freq: 1046.5, freqEnd: 784, vol: 0.06, attack: 0.005, dur: 0.13 })
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Bubbly Animal Crossing–style villager chatter. */
+  playAnimalese(text, pitch = 1.05) {
+    try {
+      speakAnimalese(text, { ctx: this.ensure(), pitch, muted: this.muted })
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Playful transformation poof when entering or leaving snowman disguise. */
+  playDisguise(entering = true) {
+    try {
+      const ctx = this.ensure()
+      if (!ctx) return
+      const t = ctx.currentTime
+      if (entering) {
+        this._noiseBurst(ctx, t, 0.22, { type: 'bandpass', freq: 1750, freqEnd: 520, q: 1.3, vol: 0.13, decay: 0.36 })
+        this._noiseBurst(ctx, t + 0.02, 0.22, { type: 'highpass', freq: 3800, q: 0.9, vol: 0.042, decay: 0.34 })
+        ;[1318.51, 1046.5, 783.99, 587.33].forEach((freq, i) => {
+          const s = t + i * 0.042
+          this._tone(ctx, s, { type: 'triangle', freq, vol: 0.065, attack: 0.008, dur: 0.2 })
+          this._tone(ctx, s, { type: 'sine', freq: freq * 2, vol: 0.024, attack: 0.006, dur: 0.15 })
+        })
+        this._tone(ctx, t + 0.17, { type: 'sine', freq: 360, freqEnd: 240, vol: 0.075, attack: 0.008, dur: 0.11 })
+      } else {
+        this._noiseBurst(ctx, t, 0.2, { type: 'bandpass', freq: 720, freqEnd: 2700, q: 1.3, vol: 0.14, decay: 0.38 })
+        this._noiseBurst(ctx, t + 0.015, 0.22, { type: 'highpass', freq: 4200, q: 0.9, vol: 0.052, decay: 0.34 })
+        ;[587.33, 783.99, 1046.5, 1318.51, 1567.98].forEach((freq, i) => {
+          const s = t + i * 0.038
+          this._tone(ctx, s, { type: 'triangle', freq, vol: 0.068, attack: 0.007, dur: 0.22 })
+          this._tone(ctx, s, { type: 'sine', freq: freq * 2, vol: 0.028, attack: 0.005, dur: 0.16 })
+        })
+      }
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Sneaky spring jump + punchy surprise chime when popping out of disguise. */
+  playAmbush() {
+    try {
+      const ctx = this.ensure()
+      if (!ctx) return
+      const t = ctx.currentTime
+
+      // Bouncy sneaky spring jump
+      const spring = ctx.createOscillator()
+      spring.type = 'triangle'
+      spring.frequency.setValueAtTime(190, t)
+      spring.frequency.exponentialRampToValueAtTime(740, t + 0.14)
+      spring.frequency.exponentialRampToValueAtTime(520, t + 0.22)
+      const lfo = ctx.createOscillator()
+      lfo.type = 'sine'
+      lfo.frequency.value = 24
+      const lfoGain = ctx.createGain()
+      lfoGain.gain.value = 34
+      lfo.connect(lfoGain)
+      lfoGain.connect(spring.frequency)
+      const sg = ctx.createGain()
+      sg.gain.setValueAtTime(0.001, t)
+      sg.gain.exponentialRampToValueAtTime(0.11, t + 0.012)
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.24)
+      spring.connect(sg)
+      sg.connect(ctx.destination)
+      spring.start(t)
+      lfo.start(t)
+      spring.stop(t + 0.26)
+      lfo.stop(t + 0.26)
+
+      // Snow burst pop
+      this._noiseBurst(ctx, t, 0.14, { type: 'bandpass', freq: 920, freqEnd: 2450, q: 1.4, vol: 0.14, decay: 0.34 })
+
+      // Punchy surprise chime ("ta-da!")
+      ;[
+        { freq: 783.99, delay: 0.055, vol: 0.095, dur: 0.2 },
+        { freq: 1174.66, delay: 0.085, vol: 0.085, dur: 0.26 },
+        { freq: 1567.98, delay: 0.115, vol: 0.095, dur: 0.34 },
+      ].forEach((n) => {
+        const s = t + n.delay
+        this._tone(ctx, s, { type: 'triangle', freq: n.freq, vol: n.vol, attack: 0.006, dur: n.dur })
+        this._tone(ctx, s, { type: 'sine', freq: n.freq * 2, vol: n.vol * 0.36, attack: 0.005, dur: n.dur * 0.72 })
+      })
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Cheerful ascending marimba/bell pop rising along a major scale as snowballs stack 1..7. */
+  playStackBall(stackCount = 1) {
+    try {
+      const ctx = this.ensure()
+      if (!ctx) return
+      const t = ctx.currentTime
+      const idx = Math.max(0, Math.min(6, Math.floor(Number(stackCount) || 1) - 1))
+      const semis = [0, 2, 4, 5, 7, 9, 11]
+      const freq = 523.25 * Math.pow(2, semis[idx] / 12)
+
+      // Warm woody marimba body
+      this._tone(ctx, t, { type: 'triangle', freq, vol: 0.11, attack: 0.006, dur: 0.22 })
+      // Bright bell overtone
+      this._tone(ctx, t, { type: 'sine', freq: freq * 2, vol: 0.048, attack: 0.005, dur: 0.26 })
+      // Tiny soft snow pat
+      this._noiseBurst(ctx, t, 0.06, { type: 'bandpass', freq: 1080 + idx * 140, q: 1.8, vol: 0.045, decay: 0.3 })
+
+      // Sparkling tonic resolution sparkle when reaching max stack (7)
+      if (idx === 6) {
+        this._tone(ctx, t + 0.06, { type: 'triangle', freq: 1046.5, vol: 0.1, attack: 0.007, dur: 0.38 })
+        this._tone(ctx, t + 0.06, { type: 'sine', freq: 2093, vol: 0.045, attack: 0.006, dur: 0.32 })
+      }
+    } catch {
+      // Ignore Web Audio failures gracefully
+    }
+  }
+
+  /** Cute tiny wooden/bell click when toggling a snowman decoration. */
+  playDeco() {
+    try {
+      const ctx = this.ensure()
+      if (!ctx) return
+      const t = ctx.currentTime
+      this._tone(ctx, t, { type: 'triangle', freq: 880, freqEnd: 1320, vol: 0.085, attack: 0.004, dur: 0.055 })
+      this._tone(ctx, t + 0.008, { type: 'sine', freq: 2093, vol: 0.036, attack: 0.004, dur: 0.11 })
+      this._noiseBurst(ctx, t, 0.03, { type: 'bandpass', freq: 2400, q: 2.2, vol: 0.035, decay: 0.28 })
     } catch {
       // Ignore Web Audio failures gracefully
     }

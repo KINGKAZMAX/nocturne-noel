@@ -1,5 +1,168 @@
 import * as T from 'three'
-import { CABIN_SPOTS, ICE_POND, SNOW_TRAIL_SIZE, TRAIN_RADIUS, WORLD_RADIUS } from './constants'
+import { CABIN_SPOTS, DEFAULT_SNOWMAN_DECOS, ICE_POND, SNOW_TRAIL_SIZE, TRAIN_RADIUS, WORLD_RADIUS } from './constants'
+
+/** Deterministic fast PRNG (Park-Miller LCG) */
+function makeRng(seed = 1337) {
+  let s = seed % 2147483647
+  if (s <= 0) s += 2147483646
+  return () => {
+    s = (s * 16807) % 2147483647
+    return (s - 1) / 2147483646
+  }
+}
+
+/** Generates seamless tileable snowfield bumpMap & sparkling micro-glint roughnessMap */
+export function createRealisticSnowMaps(size = 512) {
+  const twoPi = Math.PI * 2
+  const invSize = 1 / size
+  const rand = makeRng(9127)
+
+  const bumpCanvas = document.createElement('canvas')
+  bumpCanvas.width = size
+  bumpCanvas.height = size
+  const bCtx = bumpCanvas.getContext('2d')
+  const bImg = bCtx.createImageData(size, size)
+  const bData = bImg.data
+
+  const roughCanvas = document.createElement('canvas')
+  roughCanvas.width = size
+  roughCanvas.height = size
+  const rCtx = roughCanvas.getContext('2d')
+  const rImg = rCtx.createImageData(size, size)
+  const rData = rImg.data
+
+  for (let y = 0; y < size; y++) {
+    const v = y * invSize
+    const vy = v * twoPi
+    for (let x = 0; x < size; x++) {
+      const u = x * invSize
+      const ux = u * twoPi
+
+      // Seamless domain-warped wind-sculpted snowdrift ripples (integer harmonics wrap cleanly)
+      const warp = Math.sin(ux * 1 + vy * 2) * 0.45 + Math.cos(ux * 2 - vy * 1) * 0.35
+      const ridgeA = Math.sin(ux * 2 + vy * 3 + warp) * 0.5 + 0.5
+      const ridgeB = Math.cos(ux * 4 - vy * 2 + warp * 0.7) * 0.5 + 0.5
+      const ripple = Math.sin(ux * 7 + vy * 5 + ridgeA * 1.4) * 0.5 + 0.5
+      const grain = (rand() - 0.5) * 26
+      const microPowder = (rand() - 0.5) * 14
+
+      const bumpVal = Math.max(
+        0,
+        Math.min(255, Math.round(92 + ridgeA * 56 + ridgeB * 36 + ripple * 22 + grain + microPowder))
+      )
+
+      // Mostly velvety matte snow (#d8d8d8-#ededed, i.e. 216-237)
+      const baseRough = Math.max(
+        214,
+        Math.min(239, Math.round(220 + ridgeA * 12 + (rand() - 0.5) * 10))
+      )
+
+      const idx = (y * size + x) * 4
+      bData[idx] = bumpVal
+      bData[idx + 1] = bumpVal
+      bData[idx + 2] = bumpVal
+      bData[idx + 3] = 255
+
+      rData[idx] = baseRough
+      rData[idx + 1] = baseRough
+      rData[idx + 2] = baseRough
+      rData[idx + 3] = 255
+    }
+  }
+
+  // Dot thousands of tiny crisp sparkling ice micro-glint specks (#181818-#404040, i.e. 24-64)
+  const glintCount = Math.max(1200, Math.round(4800 * (size / 512) * (size / 512)))
+  for (let i = 0; i < glintCount; i++) {
+    const gx = Math.floor(rand() * size)
+    const gy = Math.floor(rand() * size)
+    const speck = 24 + Math.floor(rand() * 41) // 0x18..0x40
+    const span = rand() < 0.2 ? 2 : 1
+    for (let oy = 0; oy < span; oy++) {
+      const py = (gy + oy) % size
+      for (let ox = 0; ox < span; ox++) {
+        const px = (gx + ox) % size
+        const idx = (py * size + px) * 4
+        rData[idx] = speck
+        rData[idx + 1] = speck
+        rData[idx + 2] = speck
+        rData[idx + 3] = 255
+        // Give sparkling facets a tiny crystalline bump peak
+        const peak = Math.min(255, bData[idx] + 34)
+        bData[idx] = peak
+        bData[idx + 1] = peak
+        bData[idx + 2] = peak
+      }
+    }
+  }
+
+  bCtx.putImageData(bImg, 0, 0)
+  rCtx.putImageData(rImg, 0, 0)
+
+  const bumpMap = new T.CanvasTexture(bumpCanvas)
+  bumpMap.wrapS = T.RepeatWrapping
+  bumpMap.wrapT = T.RepeatWrapping
+  bumpMap.repeat.set(8, 8)
+  bumpMap.needsUpdate = true
+
+  const roughnessMap = new T.CanvasTexture(roughCanvas)
+  roughnessMap.wrapS = T.RepeatWrapping
+  roughnessMap.wrapT = T.RepeatWrapping
+  roughnessMap.repeat.set(8, 8)
+  roughnessMap.needsUpdate = true
+
+  return { bumpMap, roughnessMap }
+}
+
+let cachedFluffyBumpMap = null
+
+function getFluffySnowBumpMap() {
+  if (cachedFluffyBumpMap) return cachedFluffyBumpMap
+  const size = 128
+  const twoPi = Math.PI * 2
+  const rand = makeRng(4567)
+  const c = document.createElement('canvas')
+  c.width = size
+  c.height = size
+  const ctx = c.getContext('2d')
+  const img = ctx.createImageData(size, size)
+  const data = img.data
+
+  for (let y = 0; y < size; y++) {
+    const vy = (y / size) * twoPi
+    for (let x = 0; x < size; x++) {
+      const ux = (x / size) * twoPi
+      const puff = Math.sin(ux * 3 + vy * 2) * 14 + Math.cos(ux * 2 - vy * 3) * 12
+      const powder = (rand() - 0.5) * 44
+      const v = Math.max(0, Math.min(255, Math.round(132 + puff + powder)))
+      const idx = (y * size + x) * 4
+      data[idx] = v
+      data[idx + 1] = v
+      data[idx + 2] = v
+      data[idx + 3] = 255
+    }
+  }
+  ctx.putImageData(img, 0, 0)
+
+  cachedFluffyBumpMap = new T.CanvasTexture(c)
+  cachedFluffyBumpMap.wrapS = T.RepeatWrapping
+  cachedFluffyBumpMap.wrapT = T.RepeatWrapping
+  cachedFluffyBumpMap.repeat.set(2.5, 2.5)
+  cachedFluffyBumpMap.needsUpdate = true
+  return cachedFluffyBumpMap
+}
+
+/** Tactile powdery snow material with soft granular bump & subtle pale-blue subsurface glow */
+export function createFluffySnowMaterial() {
+  return new T.MeshStandardMaterial({
+    color: '#f7fbff',
+    emissive: '#cfe7ff',
+    emissiveIntensity: 0.08,
+    roughness: 0.88,
+    metalness: 0.03,
+    bumpMap: getFluffySnowBumpMap(),
+    bumpScale: 0.045,
+  })
+}
 
 /** Creates a crisp high-contrast floating label sprite for player name /真人 badge / emote bubble */
 export function makeLabelTexture(text, { isSelf = false, isReal = false, emote = '' } = {}) {
@@ -947,6 +1110,563 @@ export function buildSnowmanMesh({ x, z, rBase = 0.88, rMid = 0.62, rHead = 0.44
   tiltGroup.add(brim, crown, band)
 
   return { root, tiltGroup, wobble: 0 }
+}
+
+/** Builds a customizable mix-and-match snowman supporting 1..8 stacked balls & all 14 decorative accessories */
+export function buildCustomSnowman({
+  balls = [0.82, 0.58, 0.42],
+  decos = DEFAULT_SNOWMAN_DECOS,
+  scale = 1,
+  rot = 0,
+  ghost = false,
+} = {}) {
+  const safeBalls = (Array.isArray(balls) && balls.length > 0 ? balls : [0.82, 0.58, 0.42])
+    .slice(0, 8)
+    .map((r) => Math.max(0.16, Number(r) || 0.45))
+  const ballCount = safeBalls.length
+  const decoSet = new Set(Array.isArray(decos) ? decos : DEFAULT_SNOWMAN_DECOS)
+
+  const root = new T.Group()
+  root.name = ghost ? 'custom-snowman-ghost' : 'custom-snowman'
+  root.scale.setScalar(scale)
+  root.rotation.y = rot
+
+  const tiltGroup = new T.Group()
+  root.add(tiltGroup)
+
+  const makeMat = (opts, ghostOverrides = {}) => {
+    if (ghost) {
+      return new T.MeshStandardMaterial({
+        ...opts,
+        transparent: true,
+        depthWrite: false,
+        opacity: ghostOverrides.opacity ?? 0.52,
+        emissive: ghostOverrides.emissive ?? opts.color ?? '#8fd0ff',
+        emissiveIntensity: ghostOverrides.emissiveIntensity ?? 0.28,
+      })
+    }
+    return new T.MeshStandardMaterial(opts)
+  }
+
+  const snowMat = ghost
+    ? new T.MeshStandardMaterial({
+        color: '#e8f5ff',
+        emissive: '#8fd0ff',
+        emissiveIntensity: 0.34,
+        opacity: 0.44,
+        roughness: 0.85,
+        transparent: true,
+        depthWrite: false,
+      })
+    : createFluffySnowMaterial()
+
+  const coalMat = makeMat({ color: '#1b2230', roughness: 0.62 }, { opacity: 0.6, emissive: '#2c3d58', emissiveIntensity: 0.16 })
+  const carrotMat = makeMat({ color: '#f27f2e', roughness: 0.6 }, { opacity: 0.68, emissive: '#ffa357', emissiveIntensity: 0.32 })
+  const woodMat = makeMat({ color: '#6b472d', roughness: 0.88 }, { opacity: 0.52, emissive: '#9a7858', emissiveIntensity: 0.15 })
+  const hatBlackMat = makeMat({ color: '#222b3a', roughness: 0.62 }, { opacity: 0.56, emissive: '#5ea8e8', emissiveIntensity: 0.22 })
+  const ribbonRedMat = makeMat({ color: '#e0535f', roughness: 0.55 }, { opacity: 0.58, emissive: '#ff8a96', emissiveIntensity: 0.26 })
+  const goldMat = makeMat({ color: '#f5c74c', metalness: 0.85, roughness: 0.2 }, { opacity: 0.62, emissive: '#ffe07a', emissiveIntensity: 0.36 })
+  const rubyMat = makeMat({ color: '#e83d5a', metalness: 0.25, roughness: 0.25 }, { opacity: 0.66, emissive: '#ff708c', emissiveIntensity: 0.38 })
+  const tinMat = makeMat({ color: '#8ba2b8', metalness: 0.68, roughness: 0.32 }, { opacity: 0.56, emissive: '#9cc4e8', emissiveIntensity: 0.24 })
+  const strawMat = makeMat({ color: '#e2b955', roughness: 0.88 }, { opacity: 0.58, emissive: '#f5d27a', emissiveIntensity: 0.22 })
+  const shadeLensMat = makeMat(
+    { color: '#111620', metalness: 0.62, roughness: 0.14 },
+    { opacity: 0.62, emissive: '#4ea8de', emissiveIntensity: 0.25 }
+  )
+  const glintMat = new T.MeshBasicMaterial({
+    color: '#d8f1ff',
+    transparent: true,
+    opacity: ghost ? 0.45 : 0.72,
+    depthWrite: false,
+  })
+  const whiteFluffMat = ghost
+    ? snowMat
+    : new T.MeshStandardMaterial({ color: '#fffdf9', roughness: 0.94, metalness: 0.02 })
+
+  const rBase = safeBalls[0]
+
+  // Ground guide ring (ghost) or soft contact shadow (solid)
+  if (ghost) {
+    const guide = new T.Mesh(
+      new T.RingGeometry(rBase * 1.08, rBase * 1.28, 32),
+      new T.MeshBasicMaterial({
+        color: '#a8e2ff',
+        transparent: true,
+        opacity: 0.62,
+        side: T.DoubleSide,
+        depthWrite: false,
+      })
+    )
+    guide.rotation.x = -Math.PI / 2
+    guide.position.y = 0.035
+    root.add(guide)
+  } else {
+    const sh = new T.Mesh(
+      new T.CircleGeometry(rBase * 1.28, 24),
+      new T.MeshBasicMaterial({ color: '#5c7ca0', transparent: true, opacity: 0.28, depthWrite: false })
+    )
+    sh.rotation.x = -Math.PI / 2
+    sh.position.y = 0.025
+    root.add(sh)
+  }
+
+  // Stack 1..8 snowballs, each squished ~20% into the one beneath with subtle organic tilt on tall towers
+  const ballSpecs = []
+  let prevY = 0
+  let prevR = 0
+  let swayX = 0
+  let swayZ = 0
+  const tallFactor = Math.max(0, Math.min(1, (ballCount - 2) / 5))
+
+  for (let i = 0; i < ballCount; i++) {
+    const r = safeBalls[i]
+    let y
+    let rx = 0
+    let rz = 0
+    if (i === 0) {
+      y = r * 0.8
+    } else {
+      y = prevY + (prevR + r) * 0.78
+      const leanAmp = tallFactor * 0.065 * r
+      swayX += Math.sin(i * 1.9 + 0.4) * leanAmp
+      swayZ += Math.cos(i * 2.3 + 0.8) * leanAmp * 0.7
+      rx = Math.cos(i * 2.1) * tallFactor * 0.06
+      rz = Math.sin(i * 1.7 + 0.3) * tallFactor * 0.075
+    }
+
+    const mesh = new T.Mesh(new T.SphereGeometry(r, 20, 16), snowMat)
+    // Gentle cozy squash makes stacked snowballs look hand-packed & solid
+    mesh.scale.set(1.03, 0.94, 1.03)
+    mesh.position.set(swayX, y, swayZ)
+    mesh.rotation.set(rx, 0, rz)
+    if (!ghost) {
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+    }
+    tiltGroup.add(mesh)
+
+    ballSpecs.push({ x: swayX, y, z: swayZ, r, rx, rz })
+    prevY = y
+    prevR = r
+  }
+
+  const headIdx = ballCount - 1
+  const headSpec = ballSpecs[headIdx]
+  const rHead = headSpec.r
+  const armIdx = ballCount >= 2 ? ballCount - 2 : 0
+  const armSpec = ballSpecs[armIdx]
+
+  // Coal buttons on middle body balls (keep single-ball snowman clean)
+  if (ballCount >= 2) {
+    if (ballCount === 2) {
+      const b0 = ballSpecs[0]
+      for (let i = -1; i <= 1; i++) {
+        const btn = new T.Mesh(new T.SphereGeometry(Math.max(0.04, b0.r * 0.09), 8, 8), coalMat)
+        const by = b0.y + (i - 0.35) * b0.r * 0.28
+        const dy = (by - b0.y) / 0.94
+        const surfaceZ = Math.sqrt(Math.max(0.01, b0.r * b0.r - dy * dy)) * 1.01
+        btn.position.set(b0.x, by, b0.z + surfaceZ)
+        tiltGroup.add(btn)
+      }
+    } else {
+      for (let bi = 1; bi < headIdx; bi++) {
+        const b = ballSpecs[bi]
+        const btnCount = ballCount <= 4 ? 3 : 2
+        const btnR = Math.max(0.036, Math.min(0.068, b.r * 0.1))
+        for (let j = 0; j < btnCount; j++) {
+          const t = btnCount === 1 ? 0 : (j / (btnCount - 1) - 0.5) * 2
+          const localY = t * b.r * 0.34
+          const dy = localY / 0.94
+          const surfaceZ = Math.sqrt(Math.max(0.01, b.r * b.r - dy * dy)) * 1.01
+          const btn = new T.Mesh(new T.SphereGeometry(btnR, 8, 8), coalMat)
+          btn.position.set(b.x, b.y + localY, b.z + surfaceZ)
+          tiltGroup.add(btn)
+        }
+      }
+    }
+  }
+
+  // Head group inherits top ball's organic position & slight lean so face + hats stay seamlessly anchored
+  const headGroup = new T.Group()
+  headGroup.position.set(headSpec.x, headSpec.y, headSpec.z)
+  headGroup.rotation.set(headSpec.rx, 0, headSpec.rz)
+  tiltGroup.add(headGroup)
+
+  const headYScale = 0.94
+  const headXZScale = 1.03
+
+  // Classic coal eyes + cheerful dotted smile arc
+  const eyeY = rHead * 0.18
+  const eyeX = rHead * 0.33
+  const eyeZ = Math.sqrt(Math.max(0.02, rHead * rHead - eyeX * eyeX - (eyeY / headYScale) ** 2)) * headXZScale
+  const eyeR = Math.max(0.032, rHead * 0.115)
+  const eyeL = new T.Mesh(new T.SphereGeometry(eyeR, 8, 8), coalMat)
+  eyeL.position.set(-eyeX, eyeY, eyeZ * 0.97)
+  const eyeRMesh = new T.Mesh(new T.SphereGeometry(eyeR, 8, 8), coalMat)
+  eyeRMesh.position.set(eyeX, eyeY, eyeZ * 0.97)
+  headGroup.add(eyeL, eyeRMesh)
+
+  const smileR = Math.max(0.018, rHead * 0.056)
+  for (let i = -2; i <= 2; i++) {
+    const sx = i * rHead * 0.145
+    const sy = -rHead * 0.25 + (i * i) * rHead * 0.028
+    const sz = Math.sqrt(Math.max(0.02, rHead * rHead - sx * sx - (sy / headYScale) ** 2)) * headXZScale
+    const dot = new T.Mesh(new T.SphereGeometry(smileR, 7, 7), coalMat)
+    dot.position.set(sx, sy, sz * 0.98)
+    headGroup.add(dot)
+  }
+
+  // Nose: carrot
+  if (decoSet.has('carrot')) {
+    const noseLen = rHead * 0.96
+    const nose = new T.Mesh(new T.ConeGeometry(rHead * 0.17, noseLen, 10), carrotMat)
+    nose.rotation.x = Math.PI / 2 - 0.06
+    nose.position.set(0, -rHead * 0.01, rHead * headXZScale + noseLen * 0.36)
+    if (!ghost) nose.castShadow = true
+    headGroup.add(nose)
+  }
+
+  // Eyes: cool dark glossy sunglasses
+  if (decoSet.has('shades')) {
+    const shadesGroup = new T.Group()
+    const sy = eyeY + rHead * 0.01
+    const sz = rHead * headXZScale + rHead * 0.06
+    const lensW = rHead * 0.36
+    const lensH = rHead * 0.23
+    const lensGeo = new T.BoxGeometry(lensW, lensH, rHead * 0.075)
+    const lensL = new T.Mesh(lensGeo, shadeLensMat)
+    lensL.position.set(-eyeX * 0.98, sy, sz)
+    lensL.rotation.y = -0.18
+    const lensR = new T.Mesh(lensGeo, shadeLensMat)
+    lensR.position.set(eyeX * 0.98, sy, sz)
+    lensR.rotation.y = 0.18
+
+    // Subtle crisp sheen stripes across lenses
+    const sheenGeo = new T.PlaneGeometry(lensW * 0.22, lensH * 0.72)
+    for (const [lx, ry] of [[-eyeX * 0.98 - lensW * 0.14, -0.18], [eyeX * 0.98 - lensW * 0.14, 0.18]]) {
+      const sheen = new T.Mesh(sheenGeo, glintMat)
+      sheen.position.set(lx, sy, sz + rHead * 0.045)
+      sheen.rotation.set(0, ry, -0.35)
+      shadesGroup.add(sheen)
+    }
+
+    const bridge = new T.Mesh(new T.BoxGeometry(eyeX * 1.4, rHead * 0.055, rHead * 0.06), shadeLensMat)
+    bridge.position.set(0, sy + rHead * 0.04, sz + rHead * 0.02)
+
+    const templeLen = rHead * 0.92
+    const templeGeo = new T.BoxGeometry(rHead * 0.045, rHead * 0.055, templeLen)
+    const templeL = new T.Mesh(templeGeo, shadeLensMat)
+    templeL.position.set(-rHead * 0.56, sy + rHead * 0.03, sz - templeLen * 0.5)
+    templeL.rotation.y = -0.32
+    const templeR = new T.Mesh(templeGeo, shadeLensMat)
+    templeR.position.set(rHead * 0.56, sy + rHead * 0.03, sz - templeLen * 0.5)
+    templeR.rotation.y = 0.32
+
+    shadesGroup.add(lensL, lensR, bridge, templeL, templeR)
+    headGroup.add(shadesGroup)
+  }
+
+  // Hats (anchored on headGroup top)
+  const hatBaseY = rHead * headYScale * 0.76
+  let hatExtraH = 0
+
+  if (decoSet.has('top-hat')) {
+    const brim = new T.Mesh(new T.CylinderGeometry(rHead * 0.96, rHead * 0.96, rHead * 0.14, 18), hatBlackMat)
+    brim.position.y = hatBaseY
+    const crownH = rHead * 1.12
+    const crown = new T.Mesh(new T.CylinderGeometry(rHead * 0.56, rHead * 0.62, crownH, 18), hatBlackMat)
+    crown.position.y = hatBaseY + crownH * 0.5
+    const band = new T.Mesh(new T.CylinderGeometry(rHead * 0.615, rHead * 0.625, rHead * 0.22, 18), ribbonRedMat)
+    band.position.y = hatBaseY + rHead * 0.18
+    const buckle = new T.Mesh(new T.BoxGeometry(rHead * 0.24, rHead * 0.2, rHead * 0.06), goldMat)
+    buckle.position.set(0, hatBaseY + rHead * 0.18, rHead * 0.61)
+    if (!ghost) {
+      brim.castShadow = true
+      crown.castShadow = true
+    }
+    headGroup.add(brim, crown, band, buckle)
+    hatExtraH = Math.max(hatExtraH, hatBaseY + crownH - rHead * headYScale)
+  } else if (decoSet.has('santa-hat')) {
+    const santaGroup = new T.Group()
+    santaGroup.position.y = hatBaseY - rHead * 0.04
+    santaGroup.rotation.z = -0.09
+    const furBrim = new T.Mesh(new T.TorusGeometry(rHead * 0.78, rHead * 0.19, 10, 22), whiteFluffMat)
+    furBrim.rotation.x = Math.PI / 2
+    santaGroup.add(furBrim)
+
+    // Softly bent Santa cone made from 2 joined segments + flopped tip
+    const seg1 = new T.Mesh(new T.ConeGeometry(rHead * 0.76, rHead * 1.05, 16), ribbonRedMat)
+    seg1.position.set(rHead * 0.04, rHead * 0.48, -rHead * 0.04)
+    seg1.rotation.z = -0.18
+    seg1.rotation.x = -0.08
+    const seg2 = new T.Mesh(new T.ConeGeometry(rHead * 0.4, rHead * 0.88, 12), ribbonRedMat)
+    seg2.position.set(rHead * 0.34, rHead * 0.92, -rHead * 0.14)
+    seg2.rotation.z = -0.82
+    seg2.rotation.x = -0.16
+    const pom = new T.Mesh(new T.SphereGeometry(rHead * 0.24, 12, 10), whiteFluffMat)
+    pom.position.set(rHead * 0.66, rHead * 0.84, -rHead * 0.22)
+    if (!ghost) {
+      seg1.castShadow = true
+      seg2.castShadow = true
+    }
+    santaGroup.add(seg1, seg2, pom)
+    headGroup.add(santaGroup)
+    hatExtraH = Math.max(hatExtraH, rHead * 0.92)
+  } else if (decoSet.has('bucket')) {
+    const bucketGroup = new T.Group()
+    bucketGroup.position.set(-rHead * 0.06, hatBaseY + rHead * 0.02, 0)
+    bucketGroup.rotation.z = 0.2
+    bucketGroup.rotation.x = -0.08
+    const bH = rHead * 0.96
+    const body = new T.Mesh(new T.CylinderGeometry(rHead * 0.56, rHead * 0.76, bH, 16), tinMat)
+    body.position.y = bH * 0.46
+    const lip = new T.Mesh(new T.TorusGeometry(rHead * 0.77, rHead * 0.065, 8, 20), tinMat)
+    lip.rotation.x = Math.PI / 2
+    lip.position.y = 0
+    const ridge = new T.Mesh(new T.TorusGeometry(rHead * 0.65, rHead * 0.04, 6, 18), tinMat)
+    ridge.rotation.x = Math.PI / 2
+    ridge.position.y = bH * 0.52
+    const wire = new T.Mesh(new T.TorusGeometry(rHead * 0.79, rHead * 0.028, 6, 18, Math.PI), hatBlackMat)
+    wire.position.set(0, rHead * 0.1, rHead * 0.16)
+    wire.rotation.x = Math.PI * 0.68
+    if (!ghost) body.castShadow = true
+    bucketGroup.add(body, lip, ridge, wire)
+    headGroup.add(bucketGroup)
+    hatExtraH = Math.max(hatExtraH, rHead * 0.85)
+  } else if (decoSet.has('crown')) {
+    const crownGroup = new T.Group()
+    crownGroup.position.y = hatBaseY + rHead * 0.04
+    const bandH = rHead * 0.42
+    const baseR = rHead * 0.62
+    const topR = rHead * 0.76
+    const band = new T.Mesh(new T.CylinderGeometry(topR, baseR, bandH, 18, 1, true), goldMat)
+    band.material.side = T.DoubleSide
+    band.position.y = bandH * 0.5
+    const rim = new T.Mesh(new T.TorusGeometry(baseR * 1.01, rHead * 0.065, 8, 20), goldMat)
+    rim.rotation.x = Math.PI / 2
+    crownGroup.add(band, rim)
+
+    const spikes = 6
+    for (let i = 0; i < spikes; i++) {
+      const a = (i / spikes) * Math.PI * 2
+      const sx = Math.cos(a) * topR * 0.96
+      const sz = Math.sin(a) * topR * 0.96
+      const spike = new T.Mesh(new T.ConeGeometry(rHead * 0.19, rHead * 0.48, 6), goldMat)
+      spike.position.set(sx, bandH + rHead * 0.18, sz)
+      spike.rotation.z = -Math.cos(a) * 0.22
+      spike.rotation.x = Math.sin(a) * 0.22
+      const tip = new T.Mesh(new T.SphereGeometry(rHead * 0.075, 8, 8), i % 2 === 0 ? rubyMat : goldMat)
+      tip.position.set(sx * 1.06, bandH + rHead * 0.42, sz * 1.06)
+      const gem = new T.Mesh(new T.SphereGeometry(rHead * 0.07, 8, 8), i % 2 === 0 ? rubyMat : tinMat)
+      gem.position.set(Math.cos(a) * (baseR + rHead * 0.06), bandH * 0.45, Math.sin(a) * (baseR + rHead * 0.06))
+      crownGroup.add(spike, tip, gem)
+    }
+    headGroup.add(crownGroup)
+    hatExtraH = Math.max(hatExtraH, rHead * 0.72)
+  } else if (decoSet.has('antlers')) {
+    for (const side of [-1, 1]) {
+      const ant = new T.Group()
+      ant.position.set(side * rHead * 0.52, rHead * headYScale * 0.68, -rHead * 0.04)
+      ant.rotation.z = -side * 0.34
+      ant.rotation.x = -0.1
+      const mainH = rHead * 1.28
+      const main = new T.Mesh(new T.CylinderGeometry(rHead * 0.048, rHead * 0.088, mainH, 7), woodMat)
+      main.position.y = mainH * 0.5
+      const forkA = new T.Mesh(new T.CylinderGeometry(rHead * 0.032, rHead * 0.058, rHead * 0.62, 6), woodMat)
+      forkA.position.set(side * rHead * 0.24, mainH * 0.54, rHead * 0.08)
+      forkA.rotation.z = -side * 0.85
+      forkA.rotation.x = 0.26
+      const forkB = new T.Mesh(new T.CylinderGeometry(rHead * 0.028, rHead * 0.048, rHead * 0.48, 6), woodMat)
+      forkB.position.set(side * rHead * 0.14, mainH * 0.82, -rHead * 0.06)
+      forkB.rotation.z = -side * 0.68
+      forkB.rotation.x = -0.2
+      const forkC = new T.Mesh(new T.CylinderGeometry(rHead * 0.026, rHead * 0.044, rHead * 0.4, 6), woodMat)
+      forkC.position.set(-side * rHead * 0.14, mainH * 0.72, rHead * 0.04)
+      forkC.rotation.z = side * 0.78
+      if (!ghost) main.castShadow = true
+      ant.add(main, forkA, forkB, forkC)
+      headGroup.add(ant)
+    }
+    hatExtraH = Math.max(hatExtraH, rHead * 1.0)
+  }
+
+  // Neck accessory (scarf or bow) anchored cleanly at the neck seam below the head
+  const scarfColorMap = {
+    'scarf-red': '#e0535f',
+    'scarf-mint': '#19c8b9',
+    'scarf-gold': '#f7cd67',
+  }
+  const activeScarf = ['scarf-red', 'scarf-mint', 'scarf-gold'].find((id) => decoSet.has(id))
+  const neckSpec = ballCount >= 2 ? ballSpecs[headIdx - 1] : headSpec
+  const neckY = ballCount >= 2 ? headSpec.y - rHead * 0.68 : headSpec.y - rHead * 0.58
+  const neckR = ballCount >= 2 ? Math.max(rHead * 0.9, neckSpec.r * 0.62) : rHead * 0.82
+  const neckX = (headSpec.x + neckSpec.x) * 0.5
+  const neckZ = (headSpec.z + neckSpec.z) * 0.5
+
+  if (activeScarf) {
+    const scColor = scarfColorMap[activeScarf]
+    const scarfMat = makeMat(
+      { color: scColor, roughness: 0.78 },
+      { opacity: 0.58, emissive: scColor, emissiveIntensity: 0.25 }
+    )
+    const tubeR = Math.max(0.068, rHead * 0.22)
+    const scarfRing = new T.Mesh(new T.TorusGeometry(neckR, tubeR, 10, 22), scarfMat)
+    scarfRing.rotation.x = Math.PI / 2
+    scarfRing.position.set(neckX, neckY, neckZ)
+    if (!ghost) scarfRing.castShadow = true
+
+    const tailLen = Math.max(0.32, rHead * 1.08)
+    const tail = new T.Mesh(new T.BoxGeometry(rHead * 0.36, tailLen, rHead * 0.14), scarfMat)
+    tail.position.set(neckX + neckR * 0.58, neckY - tailLen * 0.45, neckZ + neckR * 0.74)
+    tail.rotation.set(-0.22, 0.24, -0.22)
+    const tailTip = new T.Mesh(new T.BoxGeometry(rHead * 0.32, tailLen * 0.66, rHead * 0.12), scarfMat)
+    tailTip.position.set(neckX + neckR * 0.42, neckY - tailLen * 0.34, neckZ + neckR * 0.88)
+    tailTip.rotation.set(-0.18, 0.12, 0.16)
+    tiltGroup.add(scarfRing, tail, tailTip)
+  } else if (decoSet.has('bow')) {
+    const bowMat = makeMat(
+      { color: '#f48fb1', roughness: 0.5 },
+      { opacity: 0.6, emissive: '#ffadc8', emissiveIntensity: 0.28 }
+    )
+    const bowGroup = new T.Group()
+    bowGroup.position.set(neckX, neckY + rHead * 0.04, neckZ + neckR * 0.92)
+    const knot = new T.Mesh(new T.SphereGeometry(rHead * 0.15, 10, 8), bowMat)
+    const loopGeo = new T.SphereGeometry(rHead * 0.24, 10, 8)
+    const loopL = new T.Mesh(loopGeo, bowMat)
+    loopL.scale.set(1.2, 0.82, 0.52)
+    loopL.position.set(-rHead * 0.28, rHead * 0.02, 0)
+    loopL.rotation.z = 0.25
+    const loopR = new T.Mesh(loopGeo, bowMat)
+    loopR.scale.set(1.2, 0.82, 0.52)
+    loopR.position.set(rHead * 0.28, rHead * 0.02, 0)
+    loopR.rotation.z = -0.25
+    const ribGeo = new T.BoxGeometry(rHead * 0.14, rHead * 0.34, rHead * 0.06)
+    const ribL = new T.Mesh(ribGeo, bowMat)
+    ribL.position.set(-rHead * 0.14, -rHead * 0.22, -rHead * 0.02)
+    ribL.rotation.z = 0.28
+    const ribR = new T.Mesh(ribGeo, bowMat)
+    ribR.position.set(rHead * 0.14, -rHead * 0.22, -rHead * 0.02)
+    ribR.rotation.z = -0.28
+    bowGroup.add(knot, loopL, loopR, ribL, ribR)
+    tiltGroup.add(bowGroup)
+  }
+
+  // Arms: branching twig arms
+  if (decoSet.has('twigs')) {
+    const armLen = Math.max(0.62, armSpec.r * 1.55)
+    for (const side of [-1, 1]) {
+      const arm = new T.Group()
+      arm.position.set(armSpec.x + side * armSpec.r * 0.86, armSpec.y + armSpec.r * 0.14, armSpec.z)
+      arm.rotation.z = -side * 1.08
+      const main = new T.Mesh(new T.CylinderGeometry(0.026, 0.044, armLen, 6), woodMat)
+      main.position.y = armLen * 0.45
+      const twig1 = new T.Mesh(new T.CylinderGeometry(0.016, 0.026, armLen * 0.36, 5), woodMat)
+      twig1.position.set(side * 0.09, armLen * 0.82, 0.04)
+      twig1.rotation.z = -side * 0.65
+      const twig2 = new T.Mesh(new T.CylinderGeometry(0.015, 0.024, armLen * 0.28, 5), woodMat)
+      twig2.position.set(-side * 0.08, armLen * 0.72, -0.04)
+      twig2.rotation.z = side * 0.72
+      if (!ghost) main.castShadow = true
+      arm.add(main, twig1, twig2)
+      tiltGroup.add(arm)
+    }
+  }
+
+  // Arms: wooden broomstick with golden straw bristles held diagonally
+  if (decoSet.has('broom')) {
+    const broomGroup = new T.Group()
+    const stickLen = Math.max(1.85, Math.min(3.0, armSpec.y + armSpec.r * 1.45))
+    const handleX = armSpec.x + armSpec.r * 1.15 + 0.18
+    broomGroup.position.set(handleX, armSpec.y + armSpec.r * 0.12, armSpec.z + 0.18)
+    broomGroup.rotation.z = -0.24
+    broomGroup.rotation.x = 0.08
+
+    const stick = new T.Mesh(new T.CylinderGeometry(0.036, 0.044, stickLen, 8), woodMat)
+    const bristleH = 0.56
+    const bristles = new T.Mesh(new T.CylinderGeometry(0.065, 0.26, bristleH, 12), strawMat)
+    bristles.position.y = -stickLen * 0.5 - bristleH * 0.36
+    const bind1 = new T.Mesh(new T.TorusGeometry(0.09, 0.024, 6, 12), ribbonRedMat)
+    bind1.rotation.x = Math.PI / 2
+    bind1.position.y = -stickLen * 0.5 - bristleH * 0.08
+    const bind2 = new T.Mesh(new T.TorusGeometry(0.14, 0.022, 6, 12), ribbonRedMat)
+    bind2.rotation.x = Math.PI / 2
+    bind2.position.y = -stickLen * 0.5 - bristleH * 0.3
+    if (!ghost) {
+      stick.castShadow = true
+      bristles.castShadow = true
+    }
+    broomGroup.add(stick, bristles, bind1, bind2)
+    tiltGroup.add(broomGroup)
+  }
+
+  // Extra: glowing colorful emissive mini fairy lights spiraling around the stack
+  if (decoSet.has('lights')) {
+    const wirePts = []
+    const sampleCount = Math.max(18, ballCount * 8)
+    const topLightY = ballCount >= 2 ? headSpec.y - rHead * 0.56 : headSpec.y - rHead * 0.14
+    const minLightY = Math.max(0.24, ballSpecs[0].y - rBase * 0.44)
+    const turns = Math.max(1.25, ballCount >= 2 ? (ballCount - 1) * 1.1 : 1.25)
+
+    for (let i = 0; i <= sampleCount; i++) {
+      const t = i / sampleCount
+      const ly = minLightY + t * (topLightY - minLightY)
+      // Find closest ball to compute hugging spiral radius
+      let bestBall = ballSpecs[0]
+      let bestDist = Infinity
+      for (const b of ballSpecs) {
+        const d = Math.abs(ly - b.y)
+        if (d < bestDist) {
+          bestDist = d
+          bestBall = b
+        }
+      }
+      const dy = Math.min(bestBall.r * 0.88, Math.abs(ly - bestBall.y)) / 0.94
+      const ringR = Math.max(bestBall.r * 0.62, Math.sqrt(Math.max(0.01, bestBall.r * bestBall.r - dy * dy))) * 1.07
+      const ang = t * Math.PI * 2 * turns - 0.8
+      wirePts.push(new T.Vector3(bestBall.x + Math.cos(ang) * ringR, ly, bestBall.z + Math.sin(ang) * ringR))
+    }
+
+    const curve = new T.CatmullRomCurve3(wirePts)
+    const wireMesh = new T.Mesh(
+      new T.TubeGeometry(curve, Math.max(24, ballCount * 14), 0.018, 5, false),
+      makeMat({ color: '#1f4232', roughness: 0.75 }, { opacity: 0.45, emissive: '#3b7d5e', emissiveIntensity: 0.16 })
+    )
+    tiltGroup.add(wireMesh)
+
+    const bulbPalette = ['#ffe17a', '#ff5f7e', '#6ee7ff', '#62f2a5', '#ff9f54', '#c59bff']
+    const bulbGeo = new T.SphereGeometry(Math.max(0.045, Math.min(0.072, rBase * 0.08)), 8, 8)
+    const bulbCount = Math.max(10, ballCount * 5)
+    for (let i = 0; i < bulbCount; i++) {
+      const t = (i + 0.3) / bulbCount
+      const p = curve.getPoint(t)
+      const col = bulbPalette[i % bulbPalette.length]
+      const bulb = new T.Mesh(
+        bulbGeo,
+        new T.MeshStandardMaterial({
+          color: col,
+          emissive: col,
+          emissiveIntensity: ghost ? 1.15 : 2.1,
+          roughness: 0.18,
+          transparent: ghost,
+          opacity: ghost ? 0.72 : 1.0,
+        })
+      )
+      bulb.position.copy(p)
+      tiltGroup.add(bulb)
+    }
+  }
+
+  const localTopY = headSpec.y + rHead * headYScale + hatExtraH
+  return {
+    root,
+    tiltGroup,
+    wobbleVel: 0,
+    wobbleAngle: 0,
+    hitDirX: 1,
+    hitDirZ: 0,
+    ballCount,
+    topY: localTopY * scale,
+  }
 }
 
 /** Cozy glowing storybook Nordic cottage with timber rafters, stone-capped chimney, mullioned windows, porch steps, snow skirt, red-bow wreath & warm doorstep PointLight */

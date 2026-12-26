@@ -19,11 +19,9 @@ import {
 } from 'lucide-react'
 import { EMOTES } from './constants'
 
-const BUILD_STEPS = [
-  null,
-  { tag: '1/3', label: '放底座', tip: '按 B 放下底座' },
-  { tag: '2/3', label: '叠中球', tip: '按 B 叠上中球' },
-  { tag: '3/3', label: '完成', tip: '按 B 完成雪人' },
+const EXTRA_PURE_EMOTES = [
+  { id: 'fire', label: '加油', emoji: '🔥' },
+  { id: 'heart', label: '喜欢', emoji: '❤️' },
 ]
 
 function isBuildStepToast(msg) {
@@ -120,9 +118,18 @@ export function SnowHud({
   onSkill,
   weapon = null,
   radarData = null,
+  stackCount = 0,
+  maxStack = 7,
+  activeDecos = [],
+  decoOptions = [],
+  onToggleDeco,
+  onFinishSnowman,
+  disguised = false,
+  onToggleDisguise,
 }) {
   const [modal, setModal] = useState(null) // null | 'profile' | 'invite'
   const [lbOpen, setLbOpen] = useState(false)
+  const [decoOpen, setDecoOpen] = useState(false)
   const [draftName, setDraftName] = useState(profile?.name || '')
   const [roomInput, setRoomInput] = useState(roomName)
   const [roomError, setRoomError] = useState('')
@@ -136,6 +143,7 @@ export function SnowHud({
   const lastThrowTouchRef = useRef(0)
   const lastJumpTouchRef = useRef(0)
   const lastSkillTouchRef = useRef(0)
+  const lastDisguiseTouchRef = useRef(0)
   const [throwPressed, setThrowPressed] = useState(false)
 
   const clampedLoad = Math.max(0, Math.min(100, Math.round(loadingPct ?? 100)))
@@ -145,6 +153,24 @@ export function SnowHud({
   const hpPct = Math.round((clampedHp / safeMaxHp) * 100)
   const hpTone = hpPct > 60 ? 'is-high' : hpPct > 30 ? 'is-mid' : 'is-low'
   const safeKoTimer = Number.isFinite(koTimer) ? Math.max(0, koTimer) : 0
+  const safeMaxStack = Number.isFinite(maxStack) && maxStack > 0 ? Math.round(maxStack) : 7
+  const rawStack = Number.isFinite(stackCount) && stackCount > 0 ? Math.round(stackCount) : 0
+  const effectiveStack = Math.max(0, Math.min(safeMaxStack, rawStack > 0 ? rawStack : (buildStep > 0 ? Math.min(buildStep, safeMaxStack) : 0)))
+  const isBuilding = buildStep > 0
+  const isMaxStack = isBuilding && effectiveStack >= safeMaxStack
+  const safeActiveDecos = useMemo(() => (Array.isArray(activeDecos) ? activeDecos : []), [activeDecos])
+  const activeDecoSet = useMemo(() => new Set(safeActiveDecos), [safeActiveDecos])
+  const safeDecoOptions = useMemo(() => (Array.isArray(decoOptions) ? decoOptions : []), [decoOptions])
+  const pureEmotes = useMemo(() => {
+    const seen = new Set()
+    const list = []
+    for (const em of [...(Array.isArray(EMOTES) ? EMOTES : []), ...EXTRA_PURE_EMOTES]) {
+      if (!em?.emoji || seen.has(em.emoji)) continue
+      seen.add(em.emoji)
+      list.push(em)
+    }
+    return list
+  }, [])
 
   const skillRem = skill && Number.isFinite(skill.rem) ? Math.max(0, skill.rem) : 0
   const skillCd = skill && Number.isFinite(skill.cd) && skill.cd > 0 ? skill.cd : 1
@@ -188,6 +214,10 @@ export function SnowHud({
   }, [clampedLoad])
 
   useEffect(() => {
+    if (!isBuilding && decoOpen) setDecoOpen(false)
+  }, [isBuilding, decoOpen])
+
+  useEffect(() => {
     if (!modal) return undefined
     const onKeyDown = (e) => { if (e.key === 'Escape') setModal(null) }
     window.addEventListener('keydown', onKeyDown)
@@ -205,7 +235,7 @@ export function SnowHud({
       width: 300,
       margin: 2,
       errorCorrectionLevel: 'M',
-      color: { dark: '#4c3b2c', light: '#fffaf0' },
+      color: { dark: '#59462f', light: '#fbf7e7' },
     })
       .then((dataUrl) => { if (!cancelled) setQrUrl(dataUrl) })
       .catch(() => { if (!cancelled) setQrUrl('') })
@@ -228,12 +258,14 @@ export function SnowHud({
   }, [myRank, selfIdx])
   const selfRankScore = selfIdx >= 0 ? (boardList[selfIdx]?.score ?? score) : score
   const rankBadgeText = resolvedMyRank ? `#${resolvedMyRank}` : '#—'
-  const buildInfo = BUILD_STEPS[buildStep] || null
-  const isRollingBuild = buildStep === 1 || buildStep === 2
-  const visibleToast = toast && !(buildInfo && isBuildStepToast(toast)) ? toast : ''
+  const isRollingBuild = isBuilding && !isMaxStack
+  const buildTipText = isMaxStack
+    ? `满层 ${effectiveStack}/${safeMaxStack} · 点击完成`
+    : `叠雪球 ${effectiveStack}/${safeMaxStack} · 按 B 叠加`
+  const visibleToast = toast && !(isBuilding && isBuildStepToast(toast)) ? toast : ''
   const powerupRemText = activePowerup ? formatPowerupRem(activePowerup.rem) : ''
   const safePopups = useMemo(() => (Array.isArray(floatingPopups) ? floatingPopups : []), [floatingPopups])
-  const hasBannerContent = Boolean(feverTime || activePowerup || combo >= 2 || buildInfo || visibleToast)
+  const hasBannerContent = Boolean(disguised || feverTime || activePowerup || combo >= 2 || isBuilding || visibleToast)
 
   const radarModel = useMemo(() => {
     if (!radarData || !radarData.self) return null
@@ -356,6 +388,28 @@ export function SnowHud({
   const handleSkillClick = () => {
     if (Date.now() - lastSkillTouchRef.current < 450) return
     onSkill?.()
+  }
+
+  const handleDisguiseTouchStart = (e) => {
+    e.preventDefault()
+    lastDisguiseTouchRef.current = Date.now()
+    onToggleDisguise?.()
+  }
+
+  const handleDisguiseClick = () => {
+    if (Date.now() - lastDisguiseTouchRef.current < 450) return
+    onToggleDisguise?.()
+  }
+
+  const handleFinishSnowman = () => {
+    setDecoOpen(false)
+    if (onFinishSnowman) onFinishSnowman()
+    else onBuild?.()
+  }
+
+  const handleCancelBuild = () => {
+    setDecoOpen(false)
+    onCancelBuild?.()
   }
 
   const stopInputKeys = (e) => e.stopPropagation()
@@ -600,6 +654,13 @@ export function SnowHud({
       {/* Center Minimal Floating Banners */}
       {hasBannerContent && (
         <div className="snow-banner-stack" aria-live="polite">
+          {disguised && (
+            <div className="acnh-bubble acnh-stealth-badge" role="status">
+              <span aria-hidden="true">☃️</span>
+              <span>伪装中 · 攻击偷袭</span>
+            </div>
+          )}
+
           {feverTime && (
             <div className="acnh-bubble acnh-fever" role="status">
               ✨ 狂热 ×2
@@ -610,7 +671,7 @@ export function SnowHud({
             <div
               className="acnh-bubble acnh-powerup"
               role="status"
-              style={{ '--pu-color': activePowerup.color || '#5ac4a3' }}
+              style={{ '--pu-color': activePowerup.color || '#19c8b9' }}
             >
               <span className="acnh-pu-dot" aria-hidden="true" />
               <span aria-hidden="true">{activePowerup.emoji}</span>
@@ -625,17 +686,20 @@ export function SnowHud({
             </div>
           )}
 
-          {buildInfo && (
-            <div className="acnh-bubble acnh-build-tip" role="status">
+          {isBuilding && (
+            <div className={`acnh-bubble acnh-build-tip ${isMaxStack ? 'is-full' : ''}`} role="status">
               <span className="acnh-pips" aria-hidden="true">
-                {[1, 2, 3].map((step) => (
-                  <span
-                    key={step}
-                    className={`acnh-pip ${step < buildStep ? 'done' : step === buildStep ? 'current' : ''}`}
-                  />
-                ))}
+                {Array.from({ length: Math.min(safeMaxStack, 7) }, (_, i) => {
+                  const step = i + 1
+                  return (
+                    <span
+                      key={step}
+                      className={`acnh-pip ${step < effectiveStack ? 'done' : step === effectiveStack ? 'current' : ''}`}
+                    />
+                  )
+                })}
               </span>
-              <span>{buildInfo.tag} · {buildInfo.tip}</span>
+              <span>{buildTipText}</span>
             </div>
           )}
 
@@ -658,9 +722,114 @@ export function SnowHud({
         </div>
       )}
 
+      {/* Multi-Stack Snowman Builder Dock & Polka-Dot Decoration Tray */}
+      {isBuilding && (
+        <div className="snow-build-dock-wrap" aria-label="雪人堆叠与装饰工具栏">
+          {decoOpen && (
+            <div className="acnh-deco-tray" role="region" aria-label="雪人装饰">
+              <div className="acnh-deco-head">
+                <span className="acnh-ribbon is-mint is-compact">
+                  <span aria-hidden="true">🎨</span>
+                  <span>雪人装饰</span>
+                  {safeActiveDecos.length > 0 && (
+                    <span className="acnh-ribbon-count snow-num">{safeActiveDecos.length}</span>
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="acnh-mini-close"
+                  aria-label="收起装饰托盘"
+                  onClick={() => setDecoOpen(false)}
+                >
+                  <X size={13} strokeWidth={2.8} aria-hidden="true" />
+                </button>
+              </div>
+
+              {safeDecoOptions.length > 0 ? (
+                <div className="acnh-deco-grid" role="group" aria-label="装饰配件">
+                  {safeDecoOptions.map((deco, idx) => {
+                    const id = deco?.id ?? String(idx)
+                    const label = deco?.label || deco?.name || id
+                    const selected = activeDecoSet.has(id)
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`acnh-deco-chip ${selected ? 'is-selected' : ''}`}
+                        aria-pressed={selected}
+                        title={label}
+                        onClick={() => onToggleDeco?.(id)}
+                      >
+                        <span className="acnh-deco-emoji" aria-hidden="true">{deco?.emoji || '✨'}</span>
+                        <span className="acnh-deco-label">{label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="acnh-deco-empty">暂无装饰配件</div>
+              )}
+            </div>
+          )}
+
+          <div className="acnh-bubble acnh-build-dock">
+            <span className={`acnh-stack-badge snow-num ${isMaxStack ? 'is-max' : ''}`}>
+              <span aria-hidden="true">⛄</span>
+              <span>{effectiveStack}/{safeMaxStack}</span>
+            </span>
+
+            <button
+              type="button"
+              className={`acnh-dock-btn is-stack ${isMaxStack ? 'is-max' : ''}`}
+              disabled={isMaxStack}
+              aria-label={isMaxStack ? '雪球已满层' : '再叠一颗雪球'}
+              onClick={onBuild}
+            >
+              <span>{isMaxStack ? '已满层' : '+ 叠雪球'}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`acnh-dock-btn is-deco ${decoOpen ? 'is-open' : ''}`}
+              aria-expanded={decoOpen}
+              aria-label={decoOpen ? '收起装饰' : '打开雪人装饰'}
+              onClick={() => setDecoOpen((o) => !o)}
+            >
+              <span aria-hidden="true">🎨</span>
+              <span>装饰</span>
+              {safeActiveDecos.length > 0 && (
+                <span className="acnh-dock-dot snow-num" aria-hidden="true">{safeActiveDecos.length}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="acnh-dock-btn is-finish"
+              aria-label="完成雪人"
+              onClick={handleFinishSnowman}
+            >
+              <span aria-hidden="true">✅</span>
+              <span>完成</span>
+            </button>
+
+            <button
+              type="button"
+              className="acnh-dock-cancel"
+              aria-label="取消堆雪人"
+              onClick={handleCancelBuild}
+            >
+              <X size={14} strokeWidth={3} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Snowball Charge Gauge */}
       {clampedCharge > 0 && (
-        <div className="snow-charge-wrap" aria-label={`蓄力 ${clampedCharge}%`}>
+        <div
+          className={`snow-charge-wrap ${isBuilding ? 'has-build-dock' : ''} ${isBuilding && decoOpen ? 'has-deco-tray' : ''}`}
+          aria-label={`蓄力 ${clampedCharge}%`}
+        >
           <div className={`acnh-charge-bar ${clampedCharge >= 45 ? 'is-hot' : ''}`}>
             <div className="acnh-charge-fill" style={{ width: `${clampedCharge}%` }} />
           </div>
@@ -670,12 +839,13 @@ export function SnowHud({
       {/* Minimal Bottom HUD */}
       <div className="snow-hud-bottom">
         {/* Desktop Tiny Keycap Chip */}
-        <div className="acnh-bubble acnh-keys" aria-label="WASD 移动，Space 跳跃，左键蓄力扔球，F 技能，B 堆雪人，V 换天色">
+        <div className="acnh-bubble acnh-keys" aria-label="WASD 移动，Space 跳跃，左键蓄力扔球，F 技能，B 堆雪人，G 伪装，V 换天色">
           <kbd>WASD</kbd>
           <kbd>Space</kbd>
           <kbd>左键</kbd>
-          <kbd>F 技能</kbd>
+          <kbd>F</kbd>
           <kbd>B</kbd>
+          <kbd className={disguised ? 'is-active' : ''}>G</kbd>
           <kbd>V</kbd>
         </div>
 
@@ -693,17 +863,17 @@ export function SnowHud({
           <div ref={knobRef} className="snow-joystick-knob" />
         </div>
 
-        {/* Emotes + Ergonomic Arcade Action Cluster */}
+        {/* Pure-Emoji Chat Bar (emoji2emoji) + Ergonomic Arcade Action Cluster */}
         <div className="snow-bottom-right">
           <div className="acnh-emotes" role="group" aria-label="表情">
-            {EMOTES.map((em) => (
+            {pureEmotes.map((em) => (
               <button
-                key={em.id}
+                key={em.id ?? em.emoji}
                 type="button"
                 className="acnh-emoji-btn"
-                title={em.label}
-                aria-label={`表情：${em.label}`}
-                onClick={() => onEmote?.(`${em.emoji} ${em.label}`)}
+                title={em.label || em.emoji}
+                aria-label={`发送表情 ${em.emoji}`}
+                onClick={() => onEmote?.(em.emoji)}
               >
                 <span aria-hidden="true">{em.emoji}</span>
               </button>
@@ -711,11 +881,23 @@ export function SnowHud({
           </div>
 
           <div className="snow-game-btns">
+            <button
+              type="button"
+              className={`acnh-disguise-btn ${disguised ? 'is-disguised' : ''}`}
+              title={disguised ? '解除雪人伪装 (G)' : '雪人伪装 (G)'}
+              aria-label={disguised ? '解除雪人伪装' : '伪装成雪人'}
+              aria-pressed={Boolean(disguised)}
+              onTouchStart={handleDisguiseTouchStart}
+              onClick={handleDisguiseClick}
+            >
+              <span className="acnh-disguise-emoji" aria-hidden="true">{disguised ? '☃️' : '🎭'}</span>
+            </button>
+
             {skill && (
               <button
                 type="button"
                 className={`acnh-skill-btn ${skillReady ? 'is-ready' : 'is-cd'}`}
-                style={{ '--skill-color': skill.color || '#f8d262' }}
+                style={{ '--skill-color': skill.color || '#f7cd67' }}
                 title={`${skill.label || '技能'} (F)`}
                 aria-label={skillReady ? `释放技能：${skill.label || '技能'}` : `${skill.label || '技能'} 冷却 ${skillCdText} 秒`}
                 aria-disabled={!skillReady}
@@ -728,7 +910,7 @@ export function SnowHud({
                     <span
                       className="acnh-skill-sweep"
                       style={{
-                        background: `conic-gradient(rgba(54, 40, 26, 0.56) ${skillSweepDeg}deg, transparent ${skillSweepDeg}deg)`,
+                        background: `conic-gradient(rgba(74, 58, 38, 0.56) ${skillSweepDeg}deg, transparent ${skillSweepDeg}deg)`,
                       }}
                       aria-hidden="true"
                     />
@@ -741,24 +923,13 @@ export function SnowHud({
             <div className="acnh-build-group">
               <button
                 type="button"
-                className={`acnh-pill-btn is-build ${buildInfo ? 'is-active' : ''} ${isRollingBuild ? 'is-rolling' : ''}`}
-                aria-label={buildInfo ? `${buildInfo.tag} ${buildInfo.label}` : '堆雪人'}
+                className={`acnh-pill-btn is-build ${isBuilding ? 'is-active' : ''} ${isRollingBuild ? 'is-rolling' : ''}`}
+                aria-label={isBuilding ? `堆雪人 ${effectiveStack}/${safeMaxStack}` : '堆雪人'}
                 onClick={onBuild}
               >
                 <span aria-hidden="true">⛄</span>
-                <span>{buildInfo ? `${buildInfo.tag}` : '堆雪人'}</span>
+                <span>{isBuilding ? `${effectiveStack}/${safeMaxStack}` : '堆雪人'}</span>
               </button>
-
-              {buildStep > 0 && (
-                <button
-                  type="button"
-                  className="acnh-circle is-cancel"
-                  aria-label="取消堆雪人"
-                  onClick={onCancelBuild}
-                >
-                  <X size={15} strokeWidth={2.8} aria-hidden="true" />
-                </button>
-              )}
             </div>
 
             <button
@@ -817,7 +988,10 @@ export function SnowHud({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="acnh-modal-head">
-              <h3 id="acnh-profile-title">换装</h3>
+              <h3 id="acnh-profile-title" className="acnh-ribbon is-sunshine">
+                <span aria-hidden="true">🎀</span>
+                <span>换装</span>
+              </h3>
               <button type="button" className="acnh-close" aria-label="关闭" onClick={() => setModal(null)}>
                 <X size={16} strokeWidth={2.8} aria-hidden="true" />
               </button>
@@ -903,7 +1077,10 @@ export function SnowHud({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="acnh-modal-head">
-              <h3 id="acnh-invite-title">邀好友</h3>
+              <h3 id="acnh-invite-title" className="acnh-ribbon is-pink">
+                <span aria-hidden="true">💌</span>
+                <span>邀好友</span>
+              </h3>
               <button type="button" className="acnh-close" aria-label="关闭" onClick={() => setModal(null)}>
                 <X size={16} strokeWidth={2.8} aria-hidden="true" />
               </button>
@@ -932,7 +1109,7 @@ export function SnowHud({
                 {qrUrl ? (
                   <img src={qrUrl} width={152} height={152} alt={`房间 ${activeRoom} 二维码`} />
                 ) : (
-                  <Snowflake size={28} color="#5ac4a3" aria-hidden="true" />
+                  <Snowflake size={28} color="#19c8b9" aria-hidden="true" />
                 )}
               </div>
               <span className="acnh-qr-room">#{activeRoom}</span>

@@ -2,16 +2,18 @@ import React, { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import {
   AI_COUNT, AI_NAMES, BUNKER_SPOTS, CABIN_SPOTS, CHAR_OPTIONS, DEFAULT_ROOM,
-  EMOTES, ICE_PONDS, LAMP_SPOTS, MAX_HP, MAX_SNOWMEN, NPC_MAX_COUNT, NPC_MIN_COUNT,
-  POWERUP_TYPES, RANDOM_PLAYER_NAMES, ROCK_SPOTS, SEED_SNOWMEN, SNOW_MOUND_SPOTS,
+  DEFAULT_SNOWMAN_DECOS, EMOTES, ICE_PONDS, LAMP_SPOTS, MAX_HP, MAX_SNOWMEN,
+  MAX_SNOWMAN_STACK, NPC_MAX_COUNT, NPC_MIN_COUNT, POWERUP_TYPES,
+  RANDOM_PLAYER_NAMES, ROCK_SPOTS, SEED_SNOWMEN, SNOWMAN_DECOS, SNOW_MOUND_SPOTS,
   TRAIN_RADIUS, WEAPON_TYPES, WORLD_RADIUS,
   isOnPond, makeRoomFromUrl, resolveObstacles,
 } from './constants'
 import { snowAudio } from './audio'
 import { createSnowNet } from './net'
 import {
-  buildCabinMesh, buildRailroadRing, buildSnowmanPreview,
-  buildSparklingIcePond, createSnowTrailController,
+  buildCabinMesh, buildCustomSnowman, buildRailroadRing, buildSnowmanPreview,
+  buildSparklingIcePond, createFluffySnowMaterial, createRealisticSnowMaps,
+  createSnowTrailController,
 } from './meshes'
 import {
   createHolidayTrain, createKenneyCharacter, createKenneySnowman,
@@ -112,6 +114,9 @@ export function SnowArena() {
   const [muted, setMuted] = useState(false)
   const [musicPlaying, setMusicPlaying] = useState(false)
   const [buildStep, setBuildStep] = useState(0)
+  const [stackCount, setStackCount] = useState(0)
+  const [activeDecos, setActiveDecos] = useState(() => [...DEFAULT_SNOWMAN_DECOS])
+  const [disguised, setDisguised] = useState(false)
   const [chargePct, setChargePct] = useState(0)
   const [activePowerup, setActivePowerup] = useState(null)
   const [feverTime, setFeverTime] = useState(false)
@@ -126,8 +131,10 @@ export function SnowArena() {
   const toastTimer = useRef(null)
   const profileRef = useRef(profile)
   const dayModeRef = useRef(dayMode)
+  const activeDecosRef = useRef(activeDecos)
   profileRef.current = profile
   dayModeRef.current = dayMode
+  activeDecosRef.current = activeDecos
 
   const showToast = (msg, dur = 2400) => {
     setToast(msg)
@@ -319,12 +326,21 @@ export function SnowArena() {
     warmFill.position.set(-22, 14, 30)
     scene.add(warmFill)
 
-    // Ground & Trails (expanded 58m radius!)
+    // Ground & Trails with REALISTIC snow bump ripples + crystalline ice sparkle roughness!
     const trail = createSnowTrailController()
+    const snowMaps = createRealisticSnowMaps(512)
     const groundSpan = WORLD_RADIUS * 2.15
     const ground = new T.Mesh(
       new T.PlaneGeometry(groundSpan, groundSpan),
-      new T.MeshStandardMaterial({ map: trail.texture, roughness: 0.9, metalness: 0.02, color: '#ffffff' })
+      new T.MeshStandardMaterial({
+        map: trail.texture,
+        bumpMap: snowMaps.bumpMap,
+        bumpScale: 0.09,
+        roughnessMap: snowMaps.roughnessMap,
+        roughness: 1.0,
+        metalness: 0.05,
+        color: '#ffffff',
+      })
     )
     ground.rotation.x = -Math.PI / 2
     ground.receiveShadow = true
@@ -590,6 +606,9 @@ export function SnowArena() {
       ent.dizzyAngle = 0
       ent.trainCooldown = 0
       ent.steamrollCooldown = 0
+      ent.disguised = false
+      ent.disguiseMesh = null
+      ent.disguiseDecosKey = ''
       ent.dominoOwner = null
       ent.dominoHitSet = null
       ent.healSparkTick = 0
@@ -638,15 +657,79 @@ export function SnowArena() {
     ])
     const ropeMat = new T.LineBasicMaterial({ color: '#fff3d6', transparent: true, opacity: 0.72 })
 
-    // Rolling Snowball Builder State
+    // Multi-Stack Custom Snowman Builder State (1..7 stacked balls + 14 live decos!)
     const buildState = {
-      step: 0, radius: 0.44, base: null, mid: null, placedMeshes: [], previewGhost: null,
+      step: 0, radius: 0.48, base: null, balls: [], livePreview: null,
     }
-    const rollingMat = new T.MeshStandardMaterial({ color: '#fbfdff', roughness: 0.88, emissive: '#d8eafe', emissiveIntensity: 0.1 })
+    const rollingMat = createFluffySnowMaterial()
     const rollingBall = new T.Mesh(new T.IcosahedronGeometry(1, 2), rollingMat)
     rollingBall.castShadow = true
     rollingBall.visible = false
     scene.add(rollingBall)
+
+    const createSnowmanHpSprite = (hpVal, maxHpVal, isMine) => {
+      const c = document.createElement('canvas')
+      c.width = 256; c.height = 42
+      const ctx = c.getContext('2d')
+      const tex = new T.CanvasTexture(c)
+      tex.colorSpace = T.SRGBColorSpace
+      const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+      const sp = new T.Sprite(mat)
+      sp.scale.set(1.85, 0.3, 1)
+      sp.visible = false
+      const draw = (v, m, mine) => {
+        ctx.clearRect(0, 0, 256, 42)
+        ctx.fillStyle = 'rgba(250,246,230,0.95)'
+        ctx.beginPath(); ctx.roundRect(4, 4, 248, 34, 17); ctx.fill()
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 3; ctx.stroke()
+        const pct = Math.max(0, Math.min(1, v / Math.max(1, m)))
+        ctx.fillStyle = '#e5dac0'
+        ctx.beginPath(); ctx.roundRect(12, 11, 232, 20, 10); ctx.fill()
+        if (pct > 0) {
+          ctx.fillStyle = mine ? (pct > 0.35 ? '#19c8b9' : '#f7cd67') : '#ef6d66'
+          ctx.beginPath(); ctx.roundRect(12, 11, Math.max(14, 232 * pct), 20, 10); ctx.fill()
+        }
+        tex.needsUpdate = true
+      }
+      draw(hpVal, maxHpVal, isMine)
+      return { sp, mat, tex, draw, lastInt: Math.round(hpVal) }
+    }
+
+    const toggleDisguiseOnActor = (actor, on, decos = activeDecosRef.current, { isLocal = false, silent = false } = {}) => {
+      if (!actor) return
+      const next = Boolean(on) && actor.koTimer <= 0
+      actor.disguised = next
+      if (actor.disguiseMesh) {
+        actor.char.root.remove(actor.disguiseMesh.root)
+        actor.disguiseMesh = null
+      }
+      if (next) {
+        const sm = buildCustomSnowman({
+          balls: [0.76, 0.54, 0.38], decos, scale: 0.94, rot: 0, ghost: false,
+        })
+        actor.char.root.add(sm.root)
+        actor.disguiseMesh = sm
+        actor.disguiseDecosKey = decos.join(',')
+        if (actor.char.bodyPivot) actor.char.bodyPivot.visible = false
+        if (actor.char.labelSprite) actor.char.labelSprite.visible = isLocal ? false : false
+        if (actor.char.hpBar) actor.char.hpBar.visible = false
+      } else {
+        if (actor.char.bodyPivot) actor.char.bodyPivot.visible = true
+        if (actor.char.labelSprite) actor.char.labelSprite.visible = true
+      }
+      if (!silent) {
+        spawnBurst(actor.x, 0.9, actor.z, 18, 4.8, 'snow')
+        spawnShockwave(actor.x, 0.25, actor.z, '#e8f7ff', 2.4, true)
+        snowAudio.playDisguise(next)
+      }
+      if (isLocal) {
+        setDisguised(next)
+        if (!silent) {
+          snowAudio.playAnimalese(next ? '躲好啦!' : '被发现', next ? 1.2 : 0.95)
+          showToast(next ? '☃️ 已伪装成雪人！靠近偷袭暴击' : '解除雪人伪装')
+        }
+      }
+    }
 
     const setWeaponOnActor = (actor, weaponType, syncHud = false) => {
       actor.weapon = weaponType ? { type: weaponType, ammo: weaponType.ammo } : null
@@ -760,15 +843,42 @@ export function SnowArena() {
       if (snowmen.size >= MAX_SNOWMEN) {
         const firstKey = snowmen.keys().next().value
         const old = snowmen.get(firstKey)
-        if (old) scene.remove(old.obj.root)
+        if (old) {
+          scene.remove(old.obj.root)
+          if (old.hpUi) { old.hpUi.tex.dispose(); old.hpUi.mat.dispose() }
+        }
         snowmen.delete(firstKey)
       }
-      const obj = createKenneySnowman(assets, {
-        x: data.x, z: data.z, scale: data.scale ?? 1, rot: data.rot ?? rand(-0.6, 0.6),
-      })
+      const isSeed = String(data.id).startsWith('seed-sm-')
+      const balls = Array.isArray(data.balls) && data.balls.length > 0 ? data.balls : [0.82, 0.58, 0.42]
+      const decos = Array.isArray(data.decos) ? data.decos : DEFAULT_SNOWMAN_DECOS
+      const obj = isSeed
+        ? createKenneySnowman(assets, { x: data.x, z: data.z, scale: data.scale ?? 1, rot: data.rot ?? rand(-0.6, 0.6) })
+        : buildCustomSnowman({ balls, decos, scale: data.scale ?? 1, rot: data.rot ?? rand(-0.6, 0.6), ghost: false })
+      if (isSeed) { obj.ballCount = 3; obj.topY = 2.45 * (data.scale ?? 1) }
       obj.wobbleVel = 0; obj.wobbleAngle = 0; obj.hitDirX = 1; obj.hitDirZ = 0
+
+      const ownerId = data.ownerId || (isSeed ? 'village' : localIdRef.current)
+      const isMine = ownerId === localIdRef.current
+      const maxHp = isSeed ? 180 : 80 + balls.length * 35
+      const hpVal = typeof data.hp === 'number' ? data.hp : maxHp
+      const hpUi = createSnowmanHpSprite(hpVal, maxHp, isMine)
+      hpUi.sp.position.set(0, (obj.topY || 2.5) + 0.42, 0)
+      obj.root.add(hpUi.sp)
+
       scene.add(obj.root)
-      snowmen.set(data.id, { data, obj })
+      snowmen.set(data.id, {
+        data: { ...data, ownerId, balls, decos },
+        obj,
+        ownerId,
+        isMine,
+        isSeed,
+        hp: hpVal,
+        maxHp,
+        hpUi,
+        nextShot: rand(1.6, 3.2),
+        healSparkTick: 0,
+      })
       setSnowmanCount(snowmen.size)
     }
 
@@ -833,6 +943,7 @@ export function SnowArena() {
       }
 
       if (dmg > 0) {
+        if (tgt.disguised) toggleDisguiseOnActor(tgt, false, activeDecosRef.current, { isLocal: tgt === localPlayer, silent: false })
         tgt.hp = Math.max(0, tgt.hp - dmg)
         tgt.char?.setHp?.(tgt.hp, MAX_HP)
         if (tgt === localPlayer) setHp(Math.round(tgt.hp))
@@ -1053,6 +1164,7 @@ export function SnowArena() {
           scene.add(rp.char.root)
           remotePlayers.set(id, rp)
           showToast(`❄️ ${rp.name} 加入了雪村！`)
+          snowAudio.playAnimalese(`你好${rp.name}`, 1.15)
           rebuildLeaderboard()
         }
         rp.tx = st.x ?? rp.tx
@@ -1060,6 +1172,9 @@ export function SnowArena() {
         rp.ty = st.y ?? 0
         rp.trot = st.rot ?? rp.trot
         rp.score = st.score ?? rp.score
+        if (typeof st.disguised === 'boolean' && (st.disguised !== rp.disguised || (st.disguised && Array.isArray(st.decos) && st.decos.join(',') !== rp.disguiseDecosKey))) {
+          toggleDisguiseOnActor(rp, st.disguised, Array.isArray(st.decos) ? st.decos : DEFAULT_SNOWMAN_DECOS, { isLocal: false, silent: true })
+        }
         if (typeof st.hp === 'number') {
           rp.hp = st.hp
           rp.char.setHp(rp.hp, MAX_HP)
@@ -1104,7 +1219,19 @@ export function SnowArena() {
             rp.char.setLabel(rp.name, evt.text)
             rp.char.playAnim('emote-yes', { loop: false, speed: 1.2 })
             rp.emoteTimer = 3.0
+            snowAudio.playAnimalese(evt.text, 1.18)
           }
+        } else if (evt.type === 'sm-repair' && snowmen.has(evt.id)) {
+          const sm = snowmen.get(evt.id)
+          sm.hp = Math.min(sm.maxHp, evt.hp ?? sm.hp + 28)
+          sm.hpUi.draw(sm.hp, sm.maxHp, sm.isMine); sm.hpUi.sp.visible = sm.hp < sm.maxHp
+          sm.obj.wobbleVel = (sm.obj.wobbleVel || 0) + 5.2
+          spawnBurst(sm.data.x, 1.4, sm.data.z, 10, 3.6, 'mint')
+        } else if (evt.type === 'sm-destroy' && snowmen.has(evt.id)) {
+          const sm = snowmen.get(evt.id)
+          spawnBurst(sm.data.x, 1.5, sm.data.z, 26, 6.2, 'snow')
+          scene.remove(sm.obj.root); sm.hpUi.tex.dispose(); sm.hpUi.mat.dispose()
+          snowmen.delete(evt.id); setSnowmanCount(snowmen.size)
         }
       },
     })
@@ -1270,13 +1397,23 @@ export function SnowArena() {
 
     const throwToward = (targetX, targetZ, charge = 0) => {
       if (!localPlayer || localPlayer.koTimer > 0) return
-      if (buildState.step === 1 || buildState.step === 2) { launchRollingBoulder(); return }
+      if (localPlayer.disguised) {
+        // Surprise AMBUSH attack from snowman disguise!
+        toggleDisguiseOnActor(localPlayer, false, activeDecosRef.current, { isLocal: true, silent: true })
+        snowAudio.playAmbush()
+        snowAudio.playAnimalese('偷袭成功!', 1.25)
+        spawnShockwave(localPlayer.x, 0.9, localPlayer.z, '#f7cd67', 3.4, true)
+        spawnPopup(localPlayer.x, 2.35, localPlayer.z, '🎭 偷袭!', '#f7cd67')
+        fireFromActor(localPlayer, targetX, targetZ, Math.max(0.75, charge), true)
+        return
+      }
+      if (buildState.step === 1 && buildState.balls.length === 0) { launchRollingBoulder(); return }
       fireFromActor(localPlayer, targetX, targetZ, charge, true)
     }
 
     const autoThrowAtNearest = (charge = 0.3) => {
       if (!localPlayer || localPlayer.koTimer > 0) return
-      if (buildState.step === 1 || buildState.step === 2) { launchRollingBoulder(); return }
+      if (!localPlayer.disguised && buildState.step === 1 && buildState.balls.length === 0) { launchRollingBoulder(); return }
       let best = null; let bestD = 999
       for (const c of [...aiKids, ...Array.from(remotePlayers.values())]) {
         if (c.koTimer > 0) continue
@@ -1287,74 +1424,135 @@ export function SnowArena() {
       else throwToward(localPlayer.x + Math.sin(localPlayer.rot) * 10, localPlayer.z + Math.cos(localPlayer.rot) * 10, charge)
     }
 
+    const refreshLivePreview = () => {
+      if (buildState.livePreview) {
+        scene.remove(buildState.livePreview.root)
+        buildState.livePreview = null
+      }
+      if (!buildState.base || buildState.balls.length === 0) return
+      const sm = buildCustomSnowman({
+        balls: buildState.balls,
+        decos: activeDecosRef.current,
+        scale: 1.0,
+        rot: Math.atan2(localPlayer.x - buildState.base.x, localPlayer.z - buildState.base.z),
+        ghost: false,
+      })
+      sm.root.position.set(buildState.base.x, 0, buildState.base.z)
+      scene.add(sm.root)
+      buildState.livePreview = sm
+    }
+
     const clearBuildPreview = () => {
-      buildState.placedMeshes.forEach((m) => scene.remove(m))
-      buildState.placedMeshes = []
-      if (buildState.previewGhost) { scene.remove(buildState.previewGhost); buildState.previewGhost = null }
+      if (buildState.livePreview) { scene.remove(buildState.livePreview.root); buildState.livePreview = null }
+      buildState.base = null
+      buildState.balls = []
       rollingBall.visible = false
       buildState.step = 0
       setBuildStep(0)
+      setStackCount(0)
+    }
+
+    const finishCustomSnowman = () => {
+      if (!localPlayer || buildState.balls.length === 0 || !buildState.base) {
+        clearBuildPreview()
+        return
+      }
+      const ballsCopy = [...buildState.balls]
+      const decosCopy = [...activeDecosRef.current]
+      const data = {
+        id: makeId('sm'),
+        ownerId: localPlayer.id,
+        x: buildState.base.x,
+        z: buildState.base.z,
+        balls: ballsCopy,
+        decos: decosCopy,
+        scale: 1.0,
+        rot: Math.atan2(localPlayer.x - buildState.base.x, localPlayer.z - buildState.base.z),
+      }
+      clearBuildPreview()
+      addSnowman(data)
+      const bonus = (elapsed < feverEndAt ? 2 : 1) * (ballsCopy.length * 2 + decosCopy.length)
+      localScore += bonus; setScore(localScore); rebuildLeaderboard()
+      spawnPopup(data.x, 2.9, data.z, `⛄ ${ballsCopy.length}层雪人 +${bonus}!`, '#19c8b9')
+      spawnFirework(data.x, 4.4, data.z)
+      triggerAoE(data.x, data.z, 5.5, 25, 10.5, 4.8, {
+        ownerId: localPlayer.id, isLocal: true, tone: 'ice', color: '#82d5bb', label: '⛄ 霜爆',
+      })
+      snowAudio.playStack(true); snowAudio.playVictory()
+      snowAudio.playAnimalese('雪人堆好啦!', 1.22)
+      net.sendEvent({ type: 'snowman', data })
+      showToast(`⛄ ${ballsCopy.length} 层装饰雪人已部署！会攻击敌人并为你回血`)
     }
 
     const advanceBuildSnowman = () => {
       if (!localPlayer || localPlayer.koTimer > 0) return
       lastBuildActionAt = performance.now()
       if (buildState.step === 0) {
-        buildState.step = 1; buildState.radius = 0.46
+        buildState.step = 1
+        buildState.balls = []
+        buildState.radius = 0.56
         rollingBall.scale.setScalar(buildState.radius); rollingBall.visible = true
-        setBuildStep(1); snowAudio.playStack(false)
-        showToast('⛄ 滚雪球可碾压撞飞对手！按扔球可发射')
-      } else if (buildState.step === 1) {
-        const rBase = Math.max(0.76, Math.min(1.06, buildState.radius))
-        const safe = resolveWithProps(localPlayer.x + Math.sin(localPlayer.rot) * (rBase + 1.05), localPlayer.z + Math.cos(localPlayer.rot) * (rBase + 1.05), rBase + 0.35)
-        buildState.base = { x: safe.x, z: safe.z, r: rBase }
+        setBuildStep(1); setStackCount(0)
+        snowAudio.playStackBall(1)
+        showToast('⛄ 滚雪球可碾压对手！按 B 放底座并继续叠高')
+        return
+      }
+      if (buildState.balls.length >= MAX_SNOWMAN_STACK) {
+        finishCustomSnowman()
+        return
+      }
+      if (buildState.balls.length === 0) {
+        const rBase = Math.max(0.76, Math.min(1.04, buildState.radius))
+        const safe = resolveWithProps(localPlayer.x + Math.sin(localPlayer.rot) * (rBase + 1.1), localPlayer.z + Math.cos(localPlayer.rot) * (rBase + 1.1), rBase + 0.35)
+        buildState.base = { x: safe.x, z: safe.z }
+        buildState.balls = [rBase]
         const pdx = localPlayer.x - safe.x; const pdz = localPlayer.z - safe.z
         const pdist = Math.hypot(pdx, pdz)
         if (pdist < rBase + 0.95) {
           const ux = pdist > 0.01 ? pdx / pdist : -Math.sin(localPlayer.rot)
           const uz = pdist > 0.01 ? pdz / pdist : -Math.cos(localPlayer.rot)
-          const pSafe = resolveWithProps(safe.x + ux * (rBase + 1.15), safe.z + uz * (rBase + 1.15), 0.55)
+          const pSafe = resolveWithProps(safe.x + ux * (rBase + 1.2), safe.z + uz * (rBase + 1.2), 0.55)
           localPlayer.x = pSafe.x; localPlayer.z = pSafe.z
         }
-        const m = new T.Mesh(new T.IcosahedronGeometry(rBase, 1), rollingMat)
-        m.position.set(safe.x, rBase * 0.8, safe.z); m.castShadow = true
-        scene.add(m); buildState.placedMeshes.push(m)
-        buildState.step = 2; buildState.radius = 0.38
-        setBuildStep(2); snowAudio.playStack(false)
-        spawnBurst(safe.x, rBase, safe.z, 12, 3.2)
-      } else if (buildState.step === 2) {
-        const rMid = Math.max(0.54, Math.min(0.74, buildState.radius))
-        buildState.mid = { r: rMid }
-        const b = buildState.base
-        const m = new T.Mesh(new T.IcosahedronGeometry(rMid, 1), rollingMat)
-        m.position.set(b.x, b.r * 1.56 + rMid * 0.62, b.z); m.castShadow = true
-        scene.add(m); buildState.placedMeshes.push(m)
-        const ghost = buildSnowmanPreview()
-        ghost.position.set(b.x, 0, b.z)
-        ghost.rotation.y = Math.atan2(localPlayer.x - b.x, localPlayer.z - b.z)
-        ghost.scale.setScalar(Math.max(0.88, Math.min(1.22, b.r / 0.84)))
-        scene.add(ghost); buildState.previewGhost = ghost
-        buildState.step = 3; buildState.radius = 0.32
-        setBuildStep(3); snowAudio.playStack(false)
-        spawnBurst(b.x, b.r * 1.62, b.z, 14, 3.4, 'ice')
-      } else if (buildState.step === 3) {
-        const b = buildState.base
-        const data = {
-          id: makeId('sm'), x: b.x, z: b.z,
-          scale: Math.max(0.88, Math.min(1.22, b.r / 0.84)),
-          rot: Math.atan2(localPlayer.x - b.x, localPlayer.z - b.z),
+        buildState.radius = 0.44
+        setStackCount(1)
+        refreshLivePreview()
+        spawnBurst(safe.x, rBase, safe.z, 12, 3.4)
+        snowAudio.playStackBall(1)
+      } else {
+        const prevR = buildState.balls[buildState.balls.length - 1]
+        const nextR = Math.max(0.3, Math.min(prevR * 0.92, Math.max(0.32, buildState.radius * 0.72)))
+        buildState.balls.push(nextR)
+        const cnt = buildState.balls.length
+        buildState.radius = Math.max(0.36, nextR)
+        setStackCount(cnt)
+        refreshLivePreview()
+        if (buildState.livePreview) buildState.livePreview.wobbleVel = 6.5
+        spawnBurst(buildState.base.x, buildState.livePreview?.topY || 1.8, buildState.base.z, 12, 3.6, 'ice')
+        snowAudio.playStackBall(cnt)
+      }
+    }
+
+    const toggleDeco = (decoId) => {
+      const def = SNOWMAN_DECOS.find((d) => d.id === decoId)
+      if (!def) return
+      snowAudio.playDeco()
+      const cur = [...activeDecosRef.current]
+      let next
+      if (def.slot === 'hat' || def.slot === 'neck') {
+        if (cur.includes(decoId)) next = cur.filter((id) => id !== decoId)
+        else {
+          const sameSlot = new Set(SNOWMAN_DECOS.filter((d) => d.slot === def.slot).map((d) => d.id))
+          next = [...cur.filter((id) => !sameSlot.has(id)), decoId]
         }
-        clearBuildPreview()
-        addSnowman(data)
-        const bonus = (elapsed < feverEndAt ? 2 : 1) * 4
-        localScore += bonus; setScore(localScore); rebuildLeaderboard()
-        spawnPopup(data.x, 2.75, data.z, `⛄ 雪人 +${bonus}!`, '#7ff0b8')
-        spawnFirework(data.x, 4.2, data.z)
-        triggerAoE(data.x, data.z, 5.5, 25, 10.5, 4.8, {
-          ownerId: localPlayer.id, isLocal: true, tone: 'ice', color: '#7be0c0', label: '⛄ 霜爆',
-        })
-        snowAudio.playStack(true); snowAudio.playVictory()
-        net.sendEvent({ type: 'snowman', data })
+      } else {
+        next = cur.includes(decoId) ? cur.filter((id) => id !== decoId) : [...cur, decoId]
+      }
+      activeDecosRef.current = next
+      setActiveDecos(next)
+      if (buildState.livePreview) refreshLivePreview()
+      if (localPlayer?.disguised) {
+        toggleDisguiseOnActor(localPlayer, true, next, { isLocal: true, silent: true })
       }
     }
 
@@ -1382,10 +1580,11 @@ export function SnowArena() {
         snowAudio.playJump()
       } else if (k === 'b') advanceBuildSnowman()
       else if (k === 'f') triggerLocalSkill()
+      else if (k === 'g') apiRef.current?.toggleDisguise()
       else if (k === 'v') handleToggleDayMode()
-      else if (['1', '2', '3', '4'].includes(k)) {
+      else if (['1', '2', '3', '4', '5', '6'].includes(k)) {
         const em = EMOTES[Number(k) - 1]
-        if (em) apiRef.current?.sendEmote(`${em.emoji} ${em.label}`)
+        if (em) apiRef.current?.sendEmote(em.emoji)
       }
     }
     const onKeyUp = (e) => keys.delete(e.key.toLowerCase())
@@ -1431,6 +1630,12 @@ export function SnowArena() {
 
     apiRef.current = {
       build: advanceBuildSnowman,
+      finishSnowman: finishCustomSnowman,
+      toggleDeco,
+      toggleDisguise: () => {
+        if (!localPlayer) return
+        toggleDisguiseOnActor(localPlayer, !localPlayer.disguised, activeDecosRef.current, { isLocal: true })
+      },
       cancelBuild: clearBuildPreview,
       skill: triggerLocalSkill,
       jump: () => {
@@ -1443,7 +1648,7 @@ export function SnowArena() {
       throwBtn: () => autoThrowAtNearest(0.32),
       throwStart: () => {
         if (!localPlayer || localPlayer.koTimer > 0) return
-        if (buildState.step === 1 || buildState.step === 2) { launchRollingBoulder(); return }
+        if (!localPlayer.disguised && buildState.step === 1 && buildState.balls.length === 0) { launchRollingBoulder(); return }
         charging = true; chargeStart = performance.now(); lastSentCharge = -1
         localPlayer.char.chargeBall.visible = true
       },
@@ -1457,6 +1662,7 @@ export function SnowArena() {
       sendEmote: (text) => {
         if (!localPlayer) return
         snowAudio.playEmote()
+        snowAudio.playAnimalese(text, 1.15)
         localPlayer.char.setLabel(profileRef.current.name, text)
         localPlayer.char.playAnim('emote-yes', { loop: false, speed: 1.2 })
         localPlayer.emoteTimer = 3.0
@@ -2020,7 +2226,7 @@ export function SnowArena() {
             const len = Math.hypot(moveX, moveZ)
             const sprint = keys.has('shift')
             const onIce = isOnPond(localPlayer.x, localPlayer.z)
-            const speedBoost = (powerupState?.type?.id === 'speed' ? 1.45 : 1.0) * (localPlayer.speedBuffTimer > 0 ? 1.28 : 1.0)
+            const speedBoost = (powerupState?.type?.id === 'speed' ? 1.45 : 1.0) * (localPlayer.speedBuffTimer > 0 ? 1.28 : 1.0) * (localPlayer.disguised ? 0.68 : 1.0)
             const baseSpd = (sprint ? 11.6 : 8.0) * (onIce ? 1.36 : 1.0) * speedBoost
 
             let desiredVX = 0; let desiredVZ = 0
@@ -2109,11 +2315,11 @@ export function SnowArena() {
 
         // Rolling Giant Snowball STEAMROLL Attack!
         const curSpdRoll = Math.hypot(localPlayer.vx, localPlayer.vz)
-        if ((buildState.step === 1 || buildState.step === 2) && localPlayer.koTimer <= 0) {
+        if (buildState.step === 1 && !localPlayer.disguised && localPlayer.koTimer <= 0) {
           const bx = localPlayer.x + Math.sin(localPlayer.rot) * (buildState.radius + 0.98)
           const bz = localPlayer.z + Math.cos(localPlayer.rot) * (buildState.radius + 0.98)
           if (curSpdRoll > 0.5) {
-            const maxR = buildState.step === 1 ? 1.06 : 0.76
+            const maxR = buildState.balls.length === 0 ? 1.04 : Math.max(0.55, buildState.balls[buildState.balls.length - 1] * 1.15)
             buildState.radius = Math.min(maxR, buildState.radius + curSpdRoll * dt * 0.072)
             rollingBall.rotation.x += curSpdRoll * dt * 1.5
             trail.stamp(bx, bz, buildState.radius * 1.15, 0.75)
@@ -2142,13 +2348,26 @@ export function SnowArena() {
             }
           }
         } else rollingBall.visible = false
-        if (buildState.previewGhost) buildState.previewGhost.position.y = Math.sin(elapsed * 3.8) * 0.06
+        if (buildState.livePreview) {
+          buildState.livePreview.wobbleAngle = buildState.livePreview.wobbleAngle || 0
+          buildState.livePreview.wobbleVel = buildState.livePreview.wobbleVel || 0
+          if (Math.abs(buildState.livePreview.wobbleAngle) > 0.002 || Math.abs(buildState.livePreview.wobbleVel) > 0.01) {
+            buildState.livePreview.wobbleVel += (-95 * buildState.livePreview.wobbleAngle - 6.0 * buildState.livePreview.wobbleVel) * dt
+            buildState.livePreview.wobbleAngle += buildState.livePreview.wobbleVel * dt
+            buildState.livePreview.tiltGroup.rotation.z = buildState.livePreview.wobbleAngle
+          }
+        }
+        if (localPlayer.disguised && localPlayer.disguiseMesh) {
+          localPlayer.disguiseMesh.tiltGroup.rotation.z = curSpdRoll > 0.35 ? Math.sin(elapsed * 11) * 0.1 : 0
+        }
 
         net.sendState({
           x: Math.round(localPlayer.x * 100) / 100, z: Math.round(localPlayer.z * 100) / 100,
           y: Math.round(localPlayer.y * 100) / 100, rot: Math.round(localPlayer.rot * 100) / 100,
           name: profileRef.current.name, charIdx: profileRef.current.charIdx,
           score: localScore, hp: Math.round(localPlayer.hp),
+          disguised: Boolean(localPlayer.disguised),
+          decos: activeDecosRef.current,
         })
 
         // Smooth Follow Camera + Wheel Zoom + Shake + FOV Punch
@@ -2285,7 +2504,11 @@ export function SnowArena() {
           ai.nextThrow -= dt
           if (ai.nextThrow <= 0 && localPlayer) {
             ai.nextThrow = rand(2.8, 5.8)
-            const pool = [...(localPlayer.koTimer <= 0 ? [localPlayer] : []), ...aiKids.filter((k) => k.id !== ai.id && k.koTimer <= 0)]
+            // Disguised snowman players evade NPC targeting!
+            const pool = [
+              ...(localPlayer.koTimer <= 0 && !localPlayer.disguised ? [localPlayer] : []),
+              ...aiKids.filter((k) => k.id !== ai.id && k.koTimer <= 0),
+            ]
             const tgt = pool.length ? pick(pool) : null
             if (tgt) {
               const td = Math.hypot(tgt.x - ai.x, tgt.z - ai.z)
@@ -2414,12 +2637,44 @@ export function SnowArena() {
         }
 
         if (!removeProj) {
-          for (const { data, obj } of snowmen.values()) {
-            if (Math.hypot(p.x - data.x, p.z - data.z) < (data.scale ?? 1) * 0.95 + p.radius && p.y < 2.8) {
+          for (const [smId, sm] of snowmen.entries()) {
+            const { data, obj } = sm
+            if (Math.hypot(p.x - data.x, p.z - data.z) < (data.scale ?? 1) * 0.95 + p.radius && p.y < (obj.topY || 2.8) + 0.4) {
               const kLen = Math.hypot(p.vx, p.vz) || 1
               obj.wobbleVel = (obj.wobbleVel || 0) + (p.mega ? 9.5 : 5.4)
               obj.hitDirX = p.vx / kLen; obj.hitDirZ = p.vz / kLen
-              spawnImpactCone(p.x, p.y, p.z, obj.hitDirX, obj.hitDirZ, 10, 5.2)
+
+              // ATTACKING YOUR OWN SNOWMAN REPAIRS / REPLENISHES ITS SNOW-HP!!
+              if (sm.ownerId === p.ownerId || (sm.isSeed && p.isLocal)) {
+                const healAmt = p.mega ? 52 : 28
+                sm.hp = Math.min(sm.maxHp, sm.hp + healAmt)
+                sm.hpUi.draw(sm.hp, sm.maxHp, sm.isMine)
+                sm.hpUi.sp.visible = sm.hp < sm.maxHp
+                spawnBurst(p.x, Math.max(1.0, p.y), p.z, 12, 3.8, 'mint')
+                if (p.isLocal) {
+                  snowAudio.playStackBall(3)
+                  spawnPopup(data.x, (obj.topY || 2.6) + 0.45, data.z, `⛄ +${healAmt} 雪量`, '#19c8b9')
+                  net.sendEvent({ type: 'sm-repair', id: smId, hp: sm.hp })
+                }
+              } else {
+                // Enemy snowball damages snowman tower!
+                const dmg = p.damage || (p.mega ? 36 : 18)
+                sm.hp = Math.max(0, sm.hp - dmg)
+                sm.hpUi.draw(sm.hp, sm.maxHp, sm.isMine)
+                sm.hpUi.sp.visible = sm.hp < sm.maxHp
+                spawnImpactCone(p.x, p.y, p.z, obj.hitDirX, obj.hitDirZ, 12, 5.4)
+                if (sm.hp <= 0 && !sm.isSeed) {
+                  spawnBurst(data.x, 1.8, data.z, 28, 6.8, 'snow')
+                  spawnShockwave(data.x, 0.3, data.z, '#ef6d66', 3.4, true)
+                  scene.remove(obj.root); sm.hpUi.tex.dispose(); sm.hpUi.mat.dispose()
+                  snowmen.delete(smId); setSnowmanCount(snowmen.size)
+                  if (p.isLocal) {
+                    localScore += 4; setScore(localScore); rebuildLeaderboard()
+                    spawnPopup(data.x, 2.4, data.z, '💥 摧毁雪人 +4!', '#ef6d66')
+                    net.sendEvent({ type: 'sm-destroy', id: smId })
+                  }
+                }
+              }
               if (p.aoe > 0) explode = true
               removeProj = true; break
             }
@@ -2485,8 +2740,9 @@ export function SnowArena() {
         setFloatingPopups(projected)
       }
 
-      // Snowman Damped Spring Wobble
-      for (const { obj } of snowmen.values()) {
+      // Living Snowman Turrets (auto-attack enemies!) & Friendly Heal Auras!
+      for (const sm of snowmen.values()) {
+        const { obj, data } = sm
         obj.wobbleAngle = obj.wobbleAngle || 0; obj.wobbleVel = obj.wobbleVel || 0
         if (Math.abs(obj.wobbleAngle) > 0.002 || Math.abs(obj.wobbleVel) > 0.01) {
           obj.wobbleVel += (-95 * obj.wobbleAngle - 6.2 * obj.wobbleVel) * dt
@@ -2494,6 +2750,52 @@ export function SnowArena() {
           obj.tiltGroup.rotation.z = -obj.wobbleAngle * (obj.hitDirX ?? 1) * 0.95
           obj.tiltGroup.rotation.x = obj.wobbleAngle * (obj.hitDirZ ?? 0) * 0.95
         } else { obj.tiltGroup.rotation.z = 0; obj.tiltGroup.rotation.x = 0 }
+
+        if (sm.isSeed) continue
+
+        // Friendly Heal Aura for owner!
+        if (sm.isMine && localPlayer && localPlayer.koTimer <= 0 && localPlayer.hp < MAX_HP) {
+          if (Math.hypot(localPlayer.x - data.x, localPlayer.z - data.z) < 4.5) {
+            const hasMintOrSanta = (data.decos || []).includes('scarf-mint') || (data.decos || []).includes('santa-hat')
+            localPlayer.hp = Math.min(MAX_HP, localPlayer.hp + (hasMintOrSanta ? 12 : 8) * dt)
+            localPlayer.char?.setHp?.(localPlayer.hp, MAX_HP)
+            setHp(Math.round(localPlayer.hp))
+            sm.healSparkTick += dt
+            if (sm.healSparkTick > 0.5) {
+              sm.healSparkTick = 0
+              spawnBurst(localPlayer.x, 1.15, localPlayer.z, 2, 1.8, 'mint', 0.72)
+            }
+          }
+        }
+
+        // Auto-Attack Nearest Hostile NPC / Enemy!
+        sm.nextShot -= dt
+        if (sm.nextShot <= 0 && sm.hp > 0) {
+          const hasBoost = (data.decos || []).includes('lights') || (data.decos || []).includes('crown')
+          sm.nextShot = hasBoost ? 1.9 : 2.6
+          const candidates = sm.isMine
+            ? aiKids.filter((a) => a.koTimer <= 0)
+            : [...(localPlayer && localPlayer.koTimer <= 0 && !localPlayer.disguised ? [localPlayer] : []), ...aiKids.filter((a) => a.koTimer <= 0)]
+          let best = null; let bestD = 16.5
+          for (const c of candidates) {
+            const d = Math.hypot(c.x - data.x, c.z - data.z)
+            if (d < bestD && d > 1.8) { bestD = d; best = c }
+          }
+          if (best) {
+            const dx = best.x - data.x; const dz = best.z - data.z
+            const ft = Math.max(0.38, bestD / 18)
+            const sy = Math.min(3.2, (obj.topY || 2.2) * 0.72)
+            const dmg = 16 + (obj.ballCount || 3) * 3
+            obj.wobbleVel = 4.6; obj.hitDirX = dx / bestD; obj.hitDirZ = dz / bestD
+            spawnProjectile({
+              ownerId: sm.ownerId, isLocal: sm.isMine,
+              x: data.x + (dx / bestD) * 0.75, y: sy, z: data.z + (dz / bestD) * 0.75,
+              vx: dx / ft, vy: (0.85 - sy + 0.5 * 20 * ft * ft) / ft, vz: dz / ft,
+              radius: 0.24, mega: (obj.ballCount || 3) >= 5, damage: dmg, kind: 'snow',
+            })
+            spawnBurst(data.x, sy, data.z, 4, 2.2, 'ice', 0.75)
+          }
+        }
       }
 
       for (let i = shockwaves.length - 1; i >= 0; i--) {
@@ -2535,7 +2837,8 @@ export function SnowArena() {
       dom.removeEventListener('wheel', onWheel); window.removeEventListener('pointerup', onPointerUp)
       dom.removeEventListener('contextmenu', onContext)
       clearBuildPreview()
-      softSnowTex.dispose(); warmGlowTex.dispose(); skyGeo.dispose(); skyMat.dispose()
+      softSnowTex.dispose(); warmGlowTex.dispose(); snowMaps.bumpMap.dispose(); snowMaps.roughnessMap.dispose()
+      skyGeo.dispose(); skyMat.dispose()
       starGeo.dispose(); starMat.dispose(); moonHaloMat.dispose(); snowGeo.dispose(); snowMat.dispose()
       arcDotGeo.dispose(); arcDotMat.dispose(); aimRingMat.dispose(); chuteGeo.dispose()
       beaconGeo.dispose(); ropeGeo.dispose(); ropeMat.dispose(); ballGeo.dispose()
@@ -2607,6 +2910,14 @@ export function SnowArena() {
         musicPlaying={musicPlaying}
         onToggleMusic={handleToggleMusic}
         buildStep={buildStep}
+        stackCount={stackCount}
+        maxStack={MAX_SNOWMAN_STACK}
+        activeDecos={activeDecos}
+        decoOptions={SNOWMAN_DECOS}
+        onToggleDeco={(id) => apiRef.current?.toggleDeco(id)}
+        onFinishSnowman={() => apiRef.current?.finishSnowman()}
+        disguised={disguised}
+        onToggleDisguise={() => apiRef.current?.toggleDisguise()}
         chargePct={chargePct}
         toast={toast}
         loadingPct={loadingPct}

@@ -1,27 +1,55 @@
 /* ==========================================================================
-   SnowArena HUD — Ultra-Minimal Animal Crossing (ACNH) Aesthetic
-   Warm Cream Bubbles · Soft Cocoa Ink · Mint Leaf · Honey Gold · Blush Coral
+   SnowArena HUD — Animal Island UI (guokaigdg/animal-island-ui) Tokens
+   Nook Mint Teal · Warm Earth Cocoa · Parchment · Polka-Dot Wallpaper · Ribbon
    ========================================================================== */
 
 .snow-arena-root {
-  --ac-cream: rgba(255, 250, 236, 0.92);
-  --ac-cream-solid: #fffaf0;
-  --ac-cream-soft: #f5ebd4;
-  --ac-rim: rgba(255, 255, 255, 0.94);
-  --ac-cocoa: #5b4634;
-  --ac-cocoa-dim: #8a7158;
-  --ac-lip: 0 3px 0 rgba(124, 94, 62, 0.22);
-  --ac-shadow: 0 8px 20px rgba(34, 26, 18, 0.16);
-  --ac-shadow-lg: 0 20px 48px rgba(34, 26, 18, 0.28);
+  /* Authentic guokaigdg/animal-island-ui Design Tokens */
+  --animal-primary-color: #19c8b9;
+  --animal-primary-hover: #2dd8c9;
+  --animal-primary-deep: #12968a;
+  --animal-text-color: #725d42;
+  --animal-text-muted: #937d61;
+  --animal-parchment: rgb(247, 243, 223);
+  --animal-parchment-glass: rgba(250, 246, 230, 0.94);
+  --animal-cream-deep: #ede4c6;
 
-  --ac-mint: #5cc5a4;
-  --ac-mint-deep: #399a7c;
-  --ac-gold: #f8d262;
-  --ac-gold-deep: #d4981e;
-  --ac-coral: #f2786d;
-  --ac-coral-deep: #cf4e43;
-  --ac-sky: #7cc9f2;
-  --ac-sky-deep: #4c9ed4;
+  /* Island Pastel Accents */
+  --animal-pink: #f8a6b2;
+  --animal-pink-deep: #d46d7e;
+  --animal-lavender: #b77dee;
+  --animal-lavender-deep: #8552bf;
+  --animal-sky: #889df0;
+  --animal-sky-deep: #5c72c9;
+  --animal-sunshine: #f7cd67;
+  --animal-sunshine-deep: #cb9928;
+  --animal-coral: #e59266;
+  --animal-coral-deep: #bc683d;
+  --animal-seafoam: #82d5bb;
+  --animal-sage: #8ac68a;
+  --animal-berry: #ef6d66;
+  --animal-berry-deep: #c74740;
+
+  /* Cozy Component Aliases (zero harsh pure black!) */
+  --ac-cream: var(--animal-parchment-glass);
+  --ac-cream-solid: var(--animal-parchment);
+  --ac-cream-soft: var(--animal-cream-deep);
+  --ac-rim: rgba(255, 253, 245, 0.96);
+  --ac-cocoa: var(--animal-text-color);
+  --ac-cocoa-dim: var(--animal-text-muted);
+  --ac-lip: 0 3px 0 rgba(114, 93, 66, 0.2);
+  --ac-shadow: 0 8px 20px rgba(84, 65, 42, 0.16);
+  --ac-shadow-lg: 0 18px 44px rgba(84, 65, 42, 0.24);
+
+  --ac-mint: var(--animal-primary-color);
+  --ac-mint-hover: var(--animal-primary-hover);
+  --ac-mint-deep: var(--animal-primary-deep);
+  --ac-gold: var(--animal-sunshine);
+  --ac-gold-deep: var(--animal-sunshine-deep);
+  --ac-coral: var(--animal-berry);
+  --ac-coral-deep: var(--animal-berry-deep);
+  --ac-sky: var(--animal-sky);
+  --ac-sky-deep: var(--animal-sky-deep);
 
   position: fixed;
   inset: 0;
@@ -34,7 +62,7 @@
   -webkit-touch-callout: none;
   touch-action: none;
   background: #233c63;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
   font-family:
     'Nunito', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei UI',
     'Rounded Mplus 1c', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -46,6 +74,7 @@
 .snow-lb-wrap *,
 .snow-banner-stack *,
 .snow-ko-wrap *,
+.snow-build-dock-wrap *,
 .snow-charge-wrap *,
 .snow-hud-bottom *,
 .snow-modal-backdrop * {
@@ -66,7 +95,7 @@
 
 .snow-arena-root button:focus-visible,
 .snow-arena-root input:focus-visible {
-  outline: 3px solid var(--ac-mint);
+  outline: 3px solid var(--animal-primary-color);
   outline-offset: 2px;
 }
 
@@ -83,23 +112,127 @@
   font-variant-numeric: tabular-nums lining-nums;
 }
 
-/* ---------- Core ACNH Plush Cream Bubble ---------- */
+/* ---------- Core ACNH Plush Parchment Surfaces ---------- */
 .acnh-bubble {
-  background: var(--ac-cream);
+  background: var(--animal-parchment-glass);
   border: 2px solid var(--ac-rim);
   border-radius: 999px;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
   box-shadow: var(--ac-lip), var(--ac-shadow);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
 .acnh-card {
-  background: var(--ac-cream-solid);
-  border: 2.5px solid #fff;
-  border-radius: 24px;
-  color: var(--ac-cocoa);
-  box-shadow: 0 4px 0 rgba(124, 94, 62, 0.2), var(--ac-shadow-lg);
+  background-color: var(--animal-parchment);
+  background-image:
+    radial-gradient(rgba(25, 200, 185, 0.085) 2px, transparent 2.2px),
+    radial-gradient(rgba(247, 205, 103, 0.115) 2px, transparent 2.2px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+  border: 2.5px solid #fffdf5;
+  border-radius: 26px;
+  color: var(--animal-text-color);
+  box-shadow: 0 4px 0 rgba(114, 93, 66, 0.2), var(--ac-shadow-lg);
+}
+
+/* ---------- Warm Ribbon Header Banners ---------- */
+.acnh-ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 2.5px solid #fffdf5;
+  color: var(--animal-text-color);
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  box-shadow: 0 3px 0 rgba(114, 93, 66, 0.18), 0 6px 14px rgba(114, 93, 66, 0.14);
+}
+
+.acnh-ribbon::before,
+.acnh-ribbon::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 14px;
+  transform: translateY(-50%) rotate(45deg);
+  border-radius: 3px;
+  z-index: -1;
+}
+
+.acnh-ribbon::before {
+  left: -5px;
+}
+
+.acnh-ribbon::after {
+  right: -5px;
+}
+
+.acnh-ribbon.is-sunshine {
+  background: linear-gradient(180deg, #ffe291 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  box-shadow: 0 3px 0 rgba(203, 153, 40, 0.36), 0 6px 14px rgba(114, 93, 66, 0.14);
+}
+
+.acnh-ribbon.is-sunshine::before,
+.acnh-ribbon.is-sunshine::after {
+  background: #e5b340;
+}
+
+.acnh-ribbon.is-pink {
+  background: linear-gradient(180deg, #ffc4ce 0%, var(--animal-pink) 100%);
+  color: #703945;
+  box-shadow: 0 3px 0 rgba(212, 109, 126, 0.36), 0 6px 14px rgba(114, 93, 66, 0.14);
+}
+
+.acnh-ribbon.is-pink::before,
+.acnh-ribbon.is-pink::after {
+  background: #e28292;
+}
+
+.acnh-ribbon.is-mint {
+  background: linear-gradient(180deg, #35d9cb 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(18, 150, 138, 0.38), 0 6px 14px rgba(18, 150, 138, 0.18);
+  text-shadow: 0 1px 1px rgba(18, 118, 108, 0.32);
+}
+
+.acnh-ribbon.is-mint::before,
+.acnh-ribbon.is-mint::after {
+  background: var(--animal-primary-deep);
+}
+
+.acnh-ribbon.is-compact {
+  padding: 4px 13px;
+  font-size: 12.5px;
+  border-width: 2px;
+}
+
+.acnh-ribbon.is-compact::before,
+.acnh-ribbon.is-compact::after {
+  width: 8px;
+  height: 11px;
+}
+
+.acnh-ribbon-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--animal-parchment);
+  color: var(--animal-primary-deep);
+  font-size: 10.5px;
+  font-weight: 900;
+  text-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 /* ---------- 3D Floating Popups ---------- */
@@ -115,7 +248,7 @@
   position: fixed;
   left: 50%;
   top: 50%;
-  color: var(--popup-color, #ffd95e);
+  color: var(--popup-color, #f7cd67);
   font-size: 20px;
   font-weight: 900;
   letter-spacing: 0.01em;
@@ -124,12 +257,12 @@
   pointer-events: none;
   transform: translate(-50%, -50%);
   text-shadow:
-    0 2.5px 0 #5b4634,
-    -1.8px -1.8px 0 #5b4634,
-    1.8px -1.8px 0 #5b4634,
-    -1.8px 1.8px 0 #5b4634,
-    1.8px 1.8px 0 #5b4634,
-    0 6px 14px rgba(42, 30, 18, 0.35);
+    0 2.5px 0 #725d42,
+    -1.8px -1.8px 0 #725d42,
+    1.8px -1.8px 0 #725d42,
+    -1.8px 1.8px 0 #725d42,
+    1.8px 1.8px 0 #725d42,
+    0 6px 14px rgba(84, 65, 42, 0.34);
   animation: acnhFloat 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
   will-change: transform, opacity;
 }
@@ -173,12 +306,12 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
   white-space: nowrap;
 }
 
 .acnh-stat.is-score {
-  color: #cf5648;
+  color: var(--animal-berry-deep);
 }
 
 .acnh-stat.is-pop {
@@ -189,17 +322,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--ac-mint);
-  box-shadow: 0 0 0 2.5px rgba(92, 197, 164, 0.28);
+  background: var(--animal-primary-color);
+  box-shadow: 0 0 0 2.5px rgba(25, 200, 185, 0.28);
   flex: 0 0 auto;
 }
 
 .acnh-dot.is-rtc {
-  background: #48c99d;
+  background: #1cd6a3;
 }
 
 .acnh-dot.is-solo {
-  background: var(--ac-gold);
+  background: var(--animal-sunshine);
 }
 
 .acnh-emoji {
@@ -211,7 +344,7 @@
   width: 1.5px;
   height: 13px;
   border-radius: 99px;
-  background: rgba(138, 113, 88, 0.22);
+  background: rgba(147, 125, 97, 0.26);
   flex: 0 0 auto;
 }
 
@@ -220,16 +353,16 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--ac-mint-deep);
+  color: var(--animal-primary-deep);
   flex: 0 0 auto;
 }
 
 .acnh-hp.is-mid {
-  color: var(--ac-gold-deep);
+  color: var(--animal-sunshine-deep);
 }
 
 .acnh-hp.is-low {
-  color: var(--ac-coral-deep);
+  color: var(--animal-berry-deep);
   animation: acnhHpPulse 0.9s ease-in-out infinite;
 }
 
@@ -242,34 +375,33 @@
   height: 9px;
   padding: 1.5px;
   border-radius: 999px;
-  background: #ebe0c8;
-  border: 1.5px solid #fff;
-  box-shadow: inset 0 1px 2px rgba(91, 70, 52, 0.16);
+  background: var(--animal-cream-deep);
+  border: 1.5px solid #fffdf5;
+  box-shadow: inset 0 1px 2px rgba(114, 93, 66, 0.16);
   overflow: hidden;
   display: inline-flex;
   align-items: center;
-  box-sizing: border-box;
 }
 
 .acnh-hp-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #7be0c0 0%, var(--ac-mint) 100%);
+  background: linear-gradient(90deg, var(--animal-seafoam) 0%, var(--animal-primary-color) 100%);
   transition: width 0.18s ease-out, background 0.22s ease;
 }
 
 .acnh-hp-fill.is-mid {
-  background: linear-gradient(90deg, #ffe285 0%, #f5b942 100%);
+  background: linear-gradient(90deg, #ffe594 0%, var(--animal-coral) 100%);
 }
 
 .acnh-hp-fill.is-low {
-  background: linear-gradient(90deg, #ff998f 0%, var(--ac-coral) 100%);
+  background: linear-gradient(90deg, var(--animal-pink) 0%, var(--animal-berry) 100%);
 }
 
 .acnh-hp-num {
   font-size: 11.5px;
   font-weight: 900;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
   line-height: 1;
   min-width: 20px;
 }
@@ -288,8 +420,8 @@
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--ac-rim);
-  background: var(--ac-cream);
-  color: var(--ac-cocoa);
+  background: var(--animal-parchment-glass);
+  color: var(--animal-text-color);
   box-shadow: var(--ac-lip), var(--ac-shadow);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -305,53 +437,39 @@
 
 .acnh-circle:hover {
   transform: translateY(-2px) scale(1.05);
-  background: #fffdf7;
+  background: #fffdf5;
 }
 
 .acnh-circle:active {
   transform: translateY(1.5px) scale(0.94);
-  box-shadow: 0 1px 0 rgba(124, 94, 62, 0.22), 0 4px 10px rgba(34, 26, 18, 0.16);
+  box-shadow: 0 1px 0 rgba(114, 93, 66, 0.22), 0 4px 10px rgba(84, 65, 42, 0.16);
 }
 
 .acnh-circle.is-gold {
-  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
-  color: #5b4012;
-  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.45), var(--ac-shadow);
+  background: linear-gradient(180deg, #ffe391 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  box-shadow: 0 3px 0 rgba(203, 153, 40, 0.45), var(--ac-shadow);
 }
 
 .acnh-circle.is-mint {
-  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
-  color: #ffffff;
-  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.42), var(--ac-shadow);
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(18, 150, 138, 0.42), var(--ac-shadow);
 }
 
 .acnh-circle.is-muted {
-  opacity: 0.65;
-}
-
-.acnh-circle.is-cancel {
-  width: 36px;
-  height: 36px;
-  background: #fde3de;
-  color: var(--ac-coral-deep);
-}
-
-.acnh-circle.is-cancel::before {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
+  opacity: 0.66;
 }
 
 .acnh-avatar-dot {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  border: 2px solid #fffdf5;
+  box-shadow: 0 1px 3px rgba(84, 65, 42, 0.24);
 }
 
-/* ---------- Tiny ACNH Cream Radar Compass ---------- */
+/* ---------- Tiny ACNH Parchment Radar Compass ---------- */
 .acnh-radar {
   position: fixed;
   top: calc(max(14px, env(safe-area-inset-top)) + 48px);
@@ -359,7 +477,7 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  background: rgba(255, 250, 236, 0.86);
+  background: rgba(247, 243, 223, 0.88);
   border: 2px solid var(--ac-rim);
   box-shadow: var(--ac-lip), var(--ac-shadow);
   backdrop-filter: blur(8px);
@@ -380,55 +498,55 @@
 
 .acnh-radar-ring {
   fill: none;
-  stroke: rgba(91, 70, 52, 0.14);
+  stroke: rgba(114, 93, 66, 0.16);
   stroke-width: 1.4;
   stroke-dasharray: 3 3;
 }
 
 .acnh-radar-tick {
-  stroke: rgba(91, 70, 52, 0.22);
+  stroke: rgba(114, 93, 66, 0.26);
   stroke-width: 2;
   stroke-linecap: round;
 }
 
 .acnh-radar-pond {
-  fill: rgba(124, 201, 242, 0.58);
-  stroke: rgba(76, 158, 212, 0.45);
+  fill: rgba(136, 157, 240, 0.48);
+  stroke: rgba(92, 114, 201, 0.46);
   stroke-width: 1;
 }
 
 .acnh-radar-weapon {
-  stroke: #5b4634;
+  stroke: var(--animal-text-color);
   stroke-width: 1.2;
   stroke-linejoin: round;
 }
 
 .acnh-radar-dot.is-npc {
-  fill: #fffdf7;
-  stroke: rgba(91, 70, 52, 0.56);
+  fill: #fffdf5;
+  stroke: rgba(114, 93, 66, 0.56);
   stroke-width: 1.4;
 }
 
 .acnh-radar-dot.is-peer {
-  fill: var(--ac-mint);
-  stroke: #fff;
+  fill: var(--animal-primary-color);
+  stroke: #fffdf5;
   stroke-width: 1.5;
 }
 
 .acnh-radar-dot.is-ai {
-  fill: var(--ac-coral);
-  stroke: #fff;
+  fill: var(--animal-berry);
+  stroke: #fffdf5;
   stroke-width: 1.3;
 }
 
 .acnh-radar-self {
-  fill: var(--ac-coral);
-  stroke: #fff;
+  fill: var(--animal-berry);
+  stroke: #fffdf5;
   stroke-width: 1.8;
   stroke-linejoin: round;
 }
 
-/* ---------- Rank Pill & Expanded Card ---------- */
+/* ---------- Rank Pill & Expanded Polka-Dot Card ---------- */
 .snow-lb-wrap {
   position: fixed;
   top: calc(max(14px, env(safe-area-inset-top)) + 48px);
@@ -457,8 +575,8 @@
 }
 
 .acnh-lb-card {
-  width: 184px;
-  padding: 10px 10px 9px;
+  width: 188px;
+  padding: 11px 11px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -477,14 +595,14 @@
   align-items: center;
   gap: 5px;
   font-size: 12.5px;
-  font-weight: 800;
-  color: var(--ac-cocoa);
+  font-weight: 900;
+  color: var(--animal-text-color);
 }
 
 .acnh-mini-close {
   border: 0;
-  background: var(--ac-cream-soft);
-  color: var(--ac-cocoa);
+  background: var(--animal-cream-deep);
+  color: var(--animal-text-color);
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -492,6 +610,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.acnh-mini-close:hover {
+  background: #e2d5ae;
+  transform: scale(1.06);
 }
 
 .acnh-lb-list {
@@ -507,23 +632,23 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 7px;
-  border-radius: 12px;
+  padding: 4px 8px;
+  border-radius: 18px;
   font-size: 12px;
   font-weight: 700;
 }
 
 .acnh-lb-row.is-self {
-  background: #ffe8e3;
-  color: var(--ac-coral-deep);
+  background: rgba(248, 166, 178, 0.28);
+  color: var(--animal-berry-deep);
 }
 
 .acnh-rank-num {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--ac-cream-soft);
-  color: var(--ac-cocoa-dim);
+  background: var(--animal-cream-deep);
+  color: var(--animal-text-muted);
   font-size: 10.5px;
   font-weight: 900;
   display: inline-flex;
@@ -532,9 +657,9 @@
   flex: 0 0 auto;
 }
 
-.acnh-rank-num.r-1 { background: #ffe073; color: #5b3d00; }
-.acnh-rank-num.r-2 { background: #e1ebf2; color: #3c5468; }
-.acnh-rank-num.r-3 { background: #f2cfab; color: #5e3819; }
+.acnh-rank-num.r-1 { background: var(--animal-sunshine); color: #6b4e19; }
+.acnh-rank-num.r-2 { background: #dfe8fa; color: #475a8a; }
+.acnh-rank-num.r-3 { background: #f2cab0; color: #6c4327; }
 
 .acnh-lb-name {
   flex: 1 1 auto;
@@ -545,13 +670,13 @@
 
 .acnh-lb-score {
   font-weight: 900;
-  color: #cf5648;
+  color: var(--animal-berry-deep);
 }
 
 .acnh-lb-empty {
   text-align: center;
   font-size: 12px;
-  color: var(--ac-cocoa-dim);
+  color: var(--animal-text-muted);
   padding: 6px 0;
 }
 
@@ -559,11 +684,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 8px 3px;
-  border-top: 1.5px dashed rgba(138, 113, 88, 0.25);
+  padding: 6px 8px 3px;
+  border-top: 1.5px dashed rgba(147, 125, 97, 0.28);
   font-size: 12px;
   font-weight: 800;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
 }
 
 /* ---------- Center Floating Bubbles ---------- */
@@ -581,10 +706,27 @@
   max-width: min(360px, calc(100vw - 320px));
 }
 
+.acnh-stealth-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 13px;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--animal-lavender-deep);
+  background: rgba(250, 246, 230, 0.94);
+  border-color: #d9beff;
+  box-shadow:
+    0 0 0 2.5px rgba(183, 125, 238, 0.22),
+    var(--ac-lip),
+    var(--ac-shadow);
+  animation: acnhBannerIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
 .acnh-fever {
   padding: 6px 16px;
-  background: linear-gradient(135deg, #ffe785 0%, #ffbe5c 100%);
-  color: #5a3808;
+  background: linear-gradient(135deg, #ffe694 0%, var(--animal-coral) 100%);
+  color: #633d18;
   font-size: 13px;
   font-weight: 900;
   animation: acnhBannerIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -604,53 +746,58 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--pu-color, #5cc5a4);
+  background: var(--pu-color, var(--animal-primary-color));
 }
 
 .acnh-pu-time {
-  color: var(--ac-cocoa-dim);
+  color: var(--animal-text-muted);
   font-size: 11.5px;
 }
 
 .acnh-combo {
   padding: 5px 14px;
-  background: #ffece8;
-  color: var(--ac-coral-deep);
+  background: #fce6e8;
+  color: var(--animal-berry-deep);
   font-size: 13.5px;
   font-weight: 900;
   animation: acnhPop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .acnh-combo.is-super {
-  background: linear-gradient(135deg, #ffe17d 0%, #ff9d76 100%);
-  color: #542d0d;
+  background: linear-gradient(135deg, #ffe28c 0%, var(--animal-pink) 100%);
+  color: #633235;
 }
 
 .acnh-build-tip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  font-size: 12.5px;
+  padding: 5px 13px;
+  font-size: 12px;
   font-weight: 800;
-  border-color: #a6ebd5;
+  border-color: var(--animal-seafoam);
   animation: acnhBannerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acnh-build-tip.is-full {
+  border-color: var(--animal-sunshine);
+  background: rgba(255, 248, 224, 0.96);
 }
 
 .acnh-pips {
   display: inline-flex;
-  gap: 4px;
+  gap: 3.5px;
 }
 
 .acnh-pip {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #e5d8c0;
+  background: #e1d5b4;
 }
 
-.acnh-pip.done { background: var(--ac-mint); }
-.acnh-pip.current { background: var(--ac-gold-deep); transform: scale(1.2); }
+.acnh-pip.done { background: var(--animal-primary-color); }
+.acnh-pip.current { background: var(--animal-sunshine-deep); transform: scale(1.22); }
 
 .acnh-toast {
   padding: 6px 16px;
@@ -660,7 +807,7 @@
   animation: acnhBannerIn 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------- KO Respawn Soft Speech Bubble (No Blackout) ---------- */
+/* ---------- KO Respawn Soft Speech Bubble (Zero Blackout) ---------- */
 .snow-ko-wrap {
   position: fixed;
   left: 50%;
@@ -677,13 +824,13 @@
   gap: 7px;
   padding: 12px 24px;
   border-radius: 999px;
-  background: rgba(255, 250, 236, 0.96);
-  border: 3px solid #fff;
-  color: var(--ac-cocoa);
+  background: rgba(250, 246, 230, 0.96);
+  border: 3px solid #fffdf5;
+  color: var(--animal-text-color);
   font-size: 17px;
   font-weight: 900;
   white-space: nowrap;
-  box-shadow: 0 5px 0 rgba(124, 94, 62, 0.22), 0 14px 32px rgba(34, 26, 18, 0.22);
+  box-shadow: 0 5px 0 rgba(114, 93, 66, 0.22), 0 14px 32px rgba(84, 65, 42, 0.22);
   animation: acnhKoBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -694,9 +841,9 @@
   bottom: -9px;
   width: 14px;
   height: 14px;
-  background: rgba(255, 250, 236, 0.96);
-  border-right: 3px solid #fff;
-  border-bottom: 3px solid #fff;
+  background: rgba(250, 246, 230, 0.96);
+  border-right: 3px solid #fffdf5;
+  border-bottom: 3px solid #fffdf5;
   transform: translateX(-50%) rotate(45deg);
   border-bottom-right-radius: 4px;
 }
@@ -707,7 +854,267 @@
 }
 
 .acnh-ko-sec {
-  color: var(--ac-coral-deep);
+  color: var(--animal-berry-deep);
+}
+
+/* ---------- Multi-Stack Snowman Builder Dock & Polka-Dot Decoration Tray ---------- */
+.snow-build-dock-wrap {
+  position: fixed;
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  z-index: 27;
+  pointer-events: auto;
+  max-width: calc(100vw - 24px);
+}
+
+.acnh-deco-tray {
+  width: min(372px, calc(100vw - 24px));
+  padding: 12px 12px 13px;
+  border-radius: 26px;
+  background-color: var(--animal-parchment);
+  background-image:
+    radial-gradient(rgba(25, 200, 185, 0.11) 2.2px, transparent 2.4px),
+    radial-gradient(rgba(248, 166, 178, 0.14) 2.2px, transparent 2.4px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+  border: 2.5px solid #fffdf5;
+  box-shadow: 0 5px 0 rgba(114, 93, 66, 0.2), var(--ac-shadow-lg);
+  color: var(--animal-text-color);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: acnhCardIn 0.2s cubic-bezier(0.34, 1.48, 0.64, 1);
+}
+
+.acnh-deco-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+
+.acnh-deco-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  max-height: 156px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 2px;
+}
+
+.acnh-deco-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 2px solid #fffdf5;
+  background: rgba(255, 253, 245, 0.92);
+  color: var(--animal-text-color);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  box-shadow: 0 2.5px 0 rgba(114, 93, 66, 0.15);
+  transition: transform 0.13s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.acnh-deco-chip:nth-child(5n + 1) { background: rgba(255, 240, 243, 0.95); }
+.acnh-deco-chip:nth-child(5n + 2) { background: rgba(255, 246, 222, 0.95); }
+.acnh-deco-chip:nth-child(5n + 3) { background: rgba(232, 249, 244, 0.95); }
+.acnh-deco-chip:nth-child(5n + 4) { background: rgba(239, 242, 255, 0.95); }
+.acnh-deco-chip:nth-child(5n + 5) { background: rgba(247, 237, 255, 0.95); }
+
+.acnh-deco-chip:hover {
+  transform: translateY(-1.5px) scale(1.04);
+}
+
+.acnh-deco-chip:active {
+  transform: translateY(1px) scale(0.95);
+}
+
+.acnh-deco-chip.is-selected {
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  border-color: #fffdf5;
+  box-shadow:
+    0 0 0 2px rgba(25, 200, 185, 0.36),
+    0 2.5px 0 rgba(18, 150, 138, 0.48);
+  text-shadow: 0 1px 1px rgba(18, 118, 108, 0.3);
+}
+
+.acnh-deco-emoji {
+  font-size: 14.5px;
+  line-height: 1;
+}
+
+.acnh-deco-label {
+  line-height: 1;
+}
+
+.acnh-deco-empty {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--animal-text-muted);
+  padding: 6px 0;
+}
+
+.acnh-build-dock {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(247, 243, 223, 0.96);
+  border: 2.5px solid #fffdf5;
+  box-shadow: 0 4px 0 rgba(114, 93, 66, 0.2), var(--ac-shadow-lg);
+  animation: acnhBannerIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.acnh-build-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.acnh-stack-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--animal-cream-deep);
+  color: var(--animal-text-color);
+  font-size: 13px;
+  font-weight: 900;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.acnh-stack-badge.is-max {
+  background: linear-gradient(180deg, #ffe699 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  box-shadow: 0 0 0 2px rgba(247, 205, 103, 0.48);
+}
+
+.acnh-dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 2px solid #fffdf5;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  transition: transform 0.13s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.acnh-dock-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+}
+
+.acnh-dock-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(0.95);
+}
+
+.acnh-dock-btn.is-stack {
+  background: linear-gradient(180deg, #fffdf5 0%, #f5ebd0 100%);
+  color: var(--animal-text-color);
+  box-shadow: 0 2.5px 0 rgba(114, 93, 66, 0.22);
+}
+
+.acnh-dock-btn.is-stack.is-max,
+.acnh-dock-btn.is-stack:disabled {
+  background: linear-gradient(180deg, #ffe699 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  cursor: default;
+  box-shadow:
+    0 0 0 3px rgba(247, 205, 103, 0.45),
+    0 2.5px 0 rgba(203, 153, 40, 0.44);
+  animation: acnhGoldGlow 1.6s ease-in-out infinite;
+}
+
+.acnh-dock-btn.is-deco {
+  background: linear-gradient(180deg, #ffd4db 0%, var(--animal-pink) 100%);
+  color: #6e3844;
+  box-shadow: 0 2.5px 0 rgba(212, 109, 126, 0.4);
+}
+
+.acnh-dock-btn.is-deco.is-open {
+  background: linear-gradient(180deg, #d7b7fa 0%, var(--animal-lavender) 100%);
+  color: #fffdf5;
+  box-shadow: 0 2.5px 0 rgba(133, 82, 191, 0.45);
+}
+
+.acnh-dock-dot {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--animal-parchment);
+  color: var(--animal-text-color);
+  font-size: 10px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acnh-dock-btn.is-finish {
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 2.5px 0 rgba(18, 150, 138, 0.5);
+  text-shadow: 0 1px 1px rgba(18, 118, 108, 0.28);
+}
+
+.acnh-dock-cancel {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fffdf5;
+  background: #fde3de;
+  color: var(--animal-berry-deep);
+  box-shadow: 0 2.5px 0 rgba(199, 71, 64, 0.28);
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  transition: transform 0.13s ease, background 0.15s ease;
+}
+
+.acnh-dock-cancel:hover {
+  background: #fad2ca;
+  transform: scale(1.06);
+}
+
+.acnh-dock-cancel:active {
+  transform: scale(0.92);
 }
 
 /* ---------- Minimal Charge Gauge ---------- */
@@ -718,6 +1125,15 @@
   transform: translateX(-50%);
   z-index: 26;
   pointer-events: none;
+  transition: bottom 0.16s ease;
+}
+
+.snow-charge-wrap.has-build-dock {
+  bottom: max(144px, calc(env(safe-area-inset-bottom) + 134px));
+}
+
+.snow-charge-wrap.has-deco-tray {
+  bottom: max(258px, calc(env(safe-area-inset-bottom) + 248px));
 }
 
 .acnh-charge-bar {
@@ -725,20 +1141,20 @@
   height: 12px;
   padding: 2px;
   border-radius: 999px;
-  background: var(--ac-cream-solid);
-  border: 2px solid #fff;
+  background: var(--animal-parchment);
+  border: 2px solid #fffdf5;
   box-shadow: var(--ac-lip), var(--ac-shadow);
   overflow: hidden;
 }
 
 .acnh-charge-bar.is-hot {
-  box-shadow: 0 0 0 3px rgba(248, 210, 98, 0.55), var(--ac-lip), var(--ac-shadow);
+  box-shadow: 0 0 0 3px rgba(247, 205, 103, 0.55), var(--ac-lip), var(--ac-shadow);
 }
 
 .acnh-charge-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #7cc9f2 0%, #f8d262 52%, #f2786d 100%);
+  background: linear-gradient(90deg, var(--animal-sky) 0%, var(--animal-sunshine) 52%, var(--animal-berry) 100%);
   transition: width 0.04s linear;
 }
 
@@ -764,19 +1180,25 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 9px;
+  padding: 5px 10px;
 }
 
 .acnh-keys kbd {
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--ac-cream-soft);
-  color: var(--ac-cocoa);
+  background: var(--animal-cream-deep);
+  color: var(--animal-text-color);
   font-size: 10.5px;
   font-weight: 800;
   font-family: inherit;
-  border-bottom: 2px solid rgba(138, 113, 88, 0.22);
+  border-bottom: 2px solid rgba(114, 93, 66, 0.22);
   white-space: nowrap;
+}
+
+.acnh-keys kbd.is-active {
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  border-bottom-color: var(--animal-primary-deep);
 }
 
 .snow-bottom-right {
@@ -786,6 +1208,7 @@
   gap: 9px;
 }
 
+/* ---------- Pure-Emoji Chat Bar (emoji2emoji) ---------- */
 .acnh-emotes {
   display: inline-flex;
   align-items: center;
@@ -796,21 +1219,24 @@
   position: relative;
   width: 34px;
   height: 34px;
+  padding: 0;
   border-radius: 50%;
   border: 2px solid var(--ac-rim);
-  background: var(--ac-cream);
+  background: var(--animal-parchment-glass);
   box-shadow: var(--ac-lip), var(--ac-shadow);
   cursor: pointer;
   touch-action: none;
-  font-size: 16px;
+  font-size: 16.5px;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s ease;
 }
 
 .acnh-emoji-btn:hover {
-  transform: translateY(-3px) scale(1.1);
+  transform: translateY(-3px) scale(1.12);
+  background: #fffdf5;
 }
 
 .acnh-emoji-btn:active {
@@ -825,28 +1251,70 @@
 
 .acnh-build-group {
   display: inline-flex;
-  flex-direction: row-reverse;
   align-items: center;
   gap: 6px;
 }
 
-/* ---------- Skill Button (Circular Cooldown Sweep) ---------- */
-.acnh-skill-btn {
-  --skill-color: #f8d262;
+/* ---------- Snowman Disguise Toggle Button (Plush Lavender/Seafoam Circle) ---------- */
+.acnh-disguise-btn {
   position: relative;
   width: 42px;
   height: 42px;
   padding: 0;
   border-radius: 50%;
-  border: 2.5px solid #fff;
+  border: 2.5px solid #fffdf5;
+  background: linear-gradient(135deg, #ceb2f6 0%, var(--animal-lavender) 54%, var(--animal-seafoam) 100%);
+  color: var(--animal-text-color);
+  box-shadow: 0 3px 0 rgba(133, 82, 191, 0.42), var(--ac-shadow);
+  cursor: pointer;
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.acnh-disguise-btn:hover {
+  transform: translateY(-2px) scale(1.06);
+}
+
+.acnh-disguise-btn:active {
+  transform: translateY(1.5px) scale(0.94);
+}
+
+.acnh-disguise-btn.is-disguised {
+  background: linear-gradient(180deg, #e2fff8 0%, var(--animal-seafoam) 55%, var(--animal-sunshine) 100%);
+  box-shadow:
+    0 0 0 3px rgba(25, 200, 185, 0.56),
+    0 0 0 6px rgba(247, 205, 103, 0.42),
+    0 3px 0 rgba(18, 150, 138, 0.46),
+    var(--ac-shadow);
+  animation: acnhDisguiseGlow 1.7s ease-in-out infinite;
+}
+
+.acnh-disguise-emoji {
+  font-size: 19px;
+  line-height: 1;
+}
+
+/* ---------- Skill Button (Circular Cooldown Sweep) ---------- */
+.acnh-skill-btn {
+  --skill-color: var(--animal-sunshine);
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid #fffdf5;
   background: var(--skill-color);
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--skill-color) 76%, #fff) 0%,
+    color-mix(in srgb, var(--skill-color) 76%, #fffdf5) 0%,
     var(--skill-color) 100%
   );
-  color: var(--ac-cocoa);
-  box-shadow: 0 3px 0 rgba(124, 94, 62, 0.36), var(--ac-shadow);
+  color: var(--animal-text-color);
+  box-shadow: 0 3px 0 rgba(114, 93, 66, 0.32), var(--ac-shadow);
   cursor: pointer;
   touch-action: none;
   display: inline-flex;
@@ -867,14 +1335,14 @@
 
 .acnh-skill-btn.is-ready {
   box-shadow:
-    0 0 0 3px color-mix(in srgb, var(--skill-color) 46%, rgba(255, 255, 255, 0.6)),
-    0 3px 0 rgba(124, 94, 62, 0.36),
+    0 0 0 3px color-mix(in srgb, var(--skill-color) 46%, rgba(255, 253, 245, 0.65)),
+    0 3px 0 rgba(114, 93, 66, 0.32),
     var(--ac-shadow);
   animation: acnhSkillReady 1.9s ease-in-out infinite;
 }
 
 .acnh-skill-btn.is-cd {
-  filter: saturate(0.7);
+  filter: saturate(0.72);
 }
 
 .acnh-skill-emoji {
@@ -900,8 +1368,8 @@
   justify-content: center;
   font-size: 12px;
   font-weight: 900;
-  color: #fff;
-  text-shadow: 0 1.5px 2px rgba(42, 30, 18, 0.8), 0 0 4px rgba(42, 30, 18, 0.65);
+  color: #fffdf5;
+  text-shadow: 0 1.5px 2px rgba(74, 58, 38, 0.85), 0 0 4px rgba(74, 58, 38, 0.65);
   z-index: 3;
   pointer-events: none;
 }
@@ -912,7 +1380,7 @@
   height: 40px;
   padding: 0 16px;
   border-radius: 999px;
-  border: 2px solid #fff;
+  border: 2px solid #fffdf5;
   font-size: 13.5px;
   font-weight: 900;
   letter-spacing: 0.01em;
@@ -936,16 +1404,16 @@
 }
 
 .acnh-pill-btn.is-build {
-  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.55), var(--ac-shadow);
-  text-shadow: 0 1px 1px rgba(24, 92, 70, 0.3);
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(18, 150, 138, 0.54), var(--ac-shadow);
+  text-shadow: 0 1px 1px rgba(18, 118, 108, 0.3);
 }
 
 .acnh-pill-btn.is-build.is-active {
-  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
-  color: #5b3d00;
-  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.55), var(--ac-shadow);
+  background: linear-gradient(180deg, #ffe391 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  box-shadow: 0 3px 0 rgba(203, 153, 40, 0.52), var(--ac-shadow);
   text-shadow: none;
 }
 
@@ -954,29 +1422,29 @@
 }
 
 .acnh-pill-btn.is-throw {
-  background: linear-gradient(180deg, #ff998f 0%, var(--ac-coral) 100%);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(176, 62, 52, 0.55), var(--ac-shadow);
-  text-shadow: 0 1px 1px rgba(120, 28, 22, 0.3);
+  background: linear-gradient(180deg, #ff968e 0%, var(--animal-berry) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(199, 71, 64, 0.52), var(--ac-shadow);
+  text-shadow: 0 1px 1px rgba(130, 38, 34, 0.3);
 }
 
 .acnh-pill-btn.is-throw.has-weapon {
-  background: var(--wpn-color, var(--ac-coral));
+  background: var(--wpn-color, var(--animal-berry));
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--wpn-color, #f2786d) 72%, #fff) 0%,
-    var(--wpn-color, #f2786d) 100%
+    color-mix(in srgb, var(--wpn-color, #ef6d66) 72%, #fffdf5) 0%,
+    var(--wpn-color, #ef6d66) 100%
   );
   box-shadow:
-    0 3px 0 color-mix(in srgb, var(--wpn-color, #f2786d) 68%, #3a2418),
+    0 3px 0 color-mix(in srgb, var(--wpn-color, #ef6d66) 68%, #5b432c),
     var(--ac-shadow);
 }
 
 .acnh-pill-btn.is-throw.is-charging {
   transform: scale(0.95);
   box-shadow:
-    0 0 0 4px rgba(248, 210, 98, 0.55),
-    0 1.5px 0 rgba(176, 62, 52, 0.55),
+    0 0 0 4px rgba(247, 205, 103, 0.55),
+    0 1.5px 0 rgba(199, 71, 64, 0.52),
     var(--ac-shadow);
 }
 
@@ -990,9 +1458,9 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--ac-cream-solid);
-  color: var(--ac-cocoa);
-  border: 1.5px solid #fff;
+  background: var(--animal-parchment);
+  color: var(--animal-text-color);
+  border: 1.5px solid #fffdf5;
   font-size: 11px;
   font-weight: 900;
   line-height: 1;
@@ -1000,13 +1468,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 5px rgba(42, 30, 18, 0.24);
-  box-sizing: border-box;
+  box-shadow: 0 2px 5px rgba(84, 65, 42, 0.24);
 }
 
 .acnh-ammo-badge.is-low {
-  background: #ffe0da;
-  color: var(--ac-coral-deep);
+  background: #fde0dc;
+  color: var(--animal-berry-deep);
 }
 
 .acnh-pill-btn.is-jump {
@@ -1014,33 +1481,33 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  background: linear-gradient(180deg, #9ed8f8 0%, var(--ac-sky) 100%);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(56, 130, 178, 0.52), var(--ac-shadow);
+  background: linear-gradient(180deg, #a7b8f8 0%, var(--animal-sky) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(92, 114, 201, 0.5), var(--ac-shadow);
 }
 
 .acnh-pill-btn.is-mint-cta {
   width: 100%;
   height: 42px;
-  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.5);
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(18, 150, 138, 0.48);
 }
 
 .acnh-pill-btn.is-gold-cta {
   width: 100%;
   height: 42px;
-  background: linear-gradient(180deg, #ffe285 0%, var(--ac-gold) 100%);
-  color: #5b3d00;
-  box-shadow: 0 3px 0 rgba(182, 132, 32, 0.5);
+  background: linear-gradient(180deg, #ffe391 0%, var(--animal-sunshine) 100%);
+  color: #6b4e19;
+  box-shadow: 0 3px 0 rgba(203, 153, 40, 0.46);
 }
 
 .acnh-pill-btn.is-mini-btn {
-  height: 40px;
-  padding: 0 14px;
-  background: var(--ac-mint);
-  color: #fff;
-  box-shadow: 0 3px 0 rgba(45, 138, 108, 0.45);
+  height: 42px;
+  padding: 0 16px;
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
+  box-shadow: 0 3px 0 rgba(18, 150, 138, 0.44);
 }
 
 /* ---------- Plush Ergonomic Virtual Thumbstick (112px, Mobile/Tablet) ---------- */
@@ -1049,8 +1516,8 @@
   width: 112px;
   height: 112px;
   border-radius: 50%;
-  background: rgba(255, 250, 236, 0.72);
-  border: 2.5px solid #fff;
+  background: rgba(247, 243, 223, 0.76);
+  border: 2.5px solid #fffdf5;
   box-shadow: var(--ac-lip), var(--ac-shadow);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -1070,7 +1537,7 @@
   position: absolute;
   inset: 16px;
   border-radius: 50%;
-  border: 2px dashed rgba(92, 197, 164, 0.5);
+  border: 2px dashed rgba(25, 200, 185, 0.48);
   pointer-events: none;
 }
 
@@ -1081,18 +1548,18 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #ffffff 0%, #f4ebd8 100%);
-  border: 2.5px solid var(--ac-mint);
-  box-shadow: 0 5px 12px rgba(74, 58, 38, 0.26);
+  background: linear-gradient(180deg, #fffdf5 0%, var(--animal-cream-deep) 100%);
+  border: 2.5px solid var(--animal-primary-color);
+  box-shadow: 0 5px 12px rgba(84, 65, 42, 0.24);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-/* ---------- ACNH Parchment Modals ---------- */
+/* ---------- ACNH Polka-Dot Parchment Modals ---------- */
 .snow-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(46, 36, 26, 0.42);
+  background: rgba(84, 65, 42, 0.4);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
   display: flex;
@@ -1103,66 +1570,81 @@
 }
 
 .acnh-modal {
+  position: relative;
   width: 100%;
-  max-width: 380px;
+  max-width: 384px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   touch-action: pan-y;
-  border-radius: 30px;
-  padding: 20px;
-  background: var(--ac-cream-solid);
-  border: 3px solid #fff;
-  box-shadow: 0 6px 0 rgba(138, 108, 72, 0.22), var(--ac-shadow-lg);
-  color: var(--ac-cocoa);
+  border-radius: 32px;
+  padding: 20px 20px 22px;
+  background-color: var(--animal-parchment);
+  background-image:
+    radial-gradient(rgba(25, 200, 185, 0.085) 2.5px, transparent 2.7px),
+    radial-gradient(rgba(247, 205, 103, 0.12) 2.5px, transparent 2.7px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+  border: 3px solid #fffdf5;
+  box-shadow: 0 6px 0 rgba(114, 93, 66, 0.2), var(--ac-shadow-lg);
+  color: var(--animal-text-color);
   display: flex;
   flex-direction: column;
   gap: 14px;
   animation: acnhCardIn 0.24s cubic-bezier(0.34, 1.45, 0.64, 1);
-  box-sizing: border-box;
 }
 
 .acnh-modal-head {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-}
-
-.acnh-modal-head h3 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 900;
-  color: var(--ac-cocoa);
+  justify-content: center;
+  min-height: 38px;
+  z-index: 1;
 }
 
 .acnh-close {
-  width: 32px;
-  height: 32px;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  border: 0;
-  background: var(--ac-cream-soft);
-  color: var(--ac-cocoa);
+  border: 2px solid #fffdf5;
+  background: var(--animal-cream-deep);
+  color: var(--animal-text-color);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2px 0 rgba(114, 93, 66, 0.16);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.acnh-close:hover {
+  background: #e2d5ae;
+  transform: translateY(-50%) scale(1.06);
 }
 
 .acnh-input {
   width: 100%;
   height: 42px;
   border-radius: 999px;
-  border: 2px solid #e6d7bb;
-  background: #fffdf7;
-  color: var(--ac-cocoa);
+  border: 2px solid #dfd2b0;
+  background: #fffdf5;
+  color: var(--animal-text-color);
   padding: 0 16px;
   font-size: 14px;
   font-weight: 700;
   outline: none;
-  box-sizing: border-box;
+}
+
+.acnh-input::placeholder {
+  color: var(--animal-text-muted);
 }
 
 .acnh-input:focus {
-  border-color: var(--ac-mint);
+  border-color: var(--animal-primary-color);
 }
 
 .acnh-char-grid {
@@ -1177,10 +1659,10 @@
   align-items: center;
   gap: 9px;
   padding: 8px 10px;
-  border-radius: 18px;
-  border: 2px solid transparent;
-  background: var(--ac-cream-soft);
-  color: var(--ac-cocoa);
+  border-radius: 20px;
+  border: 2px solid rgba(255, 253, 245, 0.8);
+  background: rgba(237, 228, 198, 0.78);
+  color: var(--animal-text-color);
   cursor: pointer;
   text-align: left;
   min-width: 0;
@@ -1193,8 +1675,9 @@
 }
 
 .acnh-char-card.active {
-  background: #e4f7f0;
-  border-color: var(--ac-mint);
+  background: rgba(226, 250, 246, 0.96);
+  border-color: var(--animal-primary-color);
+  box-shadow: 0 3px 0 rgba(25, 200, 185, 0.24);
 }
 
 .acnh-char-dot {
@@ -1202,14 +1685,14 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 2px solid #fff;
+  border: 2px solid #fffdf5;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   font-weight: 900;
-  color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  color: #fffdf5;
+  box-shadow: 0 2px 6px rgba(84, 65, 42, 0.2);
   flex: 0 0 auto;
 }
 
@@ -1220,9 +1703,9 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--ac-mint);
-  color: #fff;
-  border: 1.5px solid #fff;
+  background: var(--animal-primary-color);
+  color: #fffdf5;
+  border: 1.5px solid #fffdf5;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1248,16 +1731,15 @@
 }
 
 .acnh-char-skill {
-  --char-skill-color: #5cc5a4;
+  --char-skill-color: var(--animal-primary-color);
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 999px;
-  background: #fffaf0;
-  background: color-mix(in srgb, var(--char-skill-color) 20%, #fffaf0);
-  border: 1px solid color-mix(in srgb, var(--char-skill-color) 42%, #fff);
-  color: var(--ac-cocoa);
+  background: color-mix(in srgb, var(--char-skill-color) 20%, #fffdf5);
+  border: 1px solid color-mix(in srgb, var(--char-skill-color) 42%, #fffdf5);
+  color: var(--animal-text-color);
   font-size: 10px;
   font-weight: 800;
   line-height: 1.15;
@@ -1274,7 +1756,7 @@
 
 .acnh-err {
   font-size: 11.5px;
-  color: var(--ac-coral-deep);
+  color: var(--animal-berry-deep);
   margin-top: -8px;
 }
 
@@ -1283,29 +1765,30 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 14px;
-  border-radius: 22px;
-  background: var(--ac-cream-soft);
+  padding: 16px;
+  border-radius: 24px;
+  background: rgba(237, 228, 198, 0.72);
+  border: 2px dashed rgba(147, 125, 97, 0.25);
 }
 
 .acnh-qr-frame {
-  padding: 8px;
-  border-radius: 16px;
-  background: #fffaf0;
-  box-shadow: 0 4px 12px rgba(91, 70, 52, 0.14);
+  padding: 10px;
+  border-radius: 20px;
+  background: #fbf7e7;
+  box-shadow: 0 4px 12px rgba(114, 93, 66, 0.14);
 }
 
 .acnh-qr-frame img {
   display: block;
   width: 152px;
   height: 152px;
-  border-radius: 8px;
+  border-radius: 14px;
 }
 
 .acnh-qr-room {
   font-size: 12px;
   font-weight: 800;
-  color: var(--ac-cocoa-dim);
+  color: var(--animal-text-muted);
 }
 
 /* ---------- Cozy Island Loading Splash ---------- */
@@ -1317,7 +1800,7 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: linear-gradient(180deg, #9dd5e6 0%, #eaf6f9 100%);
+  background: linear-gradient(180deg, #9adfd8 0%, var(--animal-parchment) 100%);
   transition: opacity 0.45s ease, visibility 0.45s ease;
 }
 
@@ -1328,24 +1811,29 @@
 }
 
 .acnh-loading-card {
-  width: min(260px, 100%);
-  border-radius: 30px;
+  width: min(268px, 100%);
+  border-radius: 32px;
   padding: 26px 24px 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  background: var(--ac-cream-solid);
-  border: 3px solid #fff;
-  box-shadow: 0 6px 0 rgba(124, 94, 62, 0.2), var(--ac-shadow-lg);
+  background-color: var(--animal-parchment);
+  background-image:
+    radial-gradient(rgba(25, 200, 185, 0.1) 2.2px, transparent 2.4px),
+    radial-gradient(rgba(247, 205, 103, 0.13) 2.2px, transparent 2.4px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+  border: 3px solid #fffdf5;
+  box-shadow: 0 6px 0 rgba(114, 93, 66, 0.2), var(--ac-shadow-lg);
 }
 
 .acnh-loading-icon {
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
-  background: linear-gradient(180deg, #7be0c0 0%, var(--ac-mint) 100%);
-  color: #fff;
+  background: linear-gradient(180deg, var(--animal-primary-hover) 0%, var(--animal-primary-color) 100%);
+  color: #fffdf5;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1356,7 +1844,7 @@
   margin: 0;
   font-size: 17px;
   font-weight: 900;
-  color: var(--ac-cocoa);
+  color: var(--animal-text-color);
 }
 
 .acnh-loading-track {
@@ -1364,14 +1852,14 @@
   height: 12px;
   padding: 2px;
   border-radius: 999px;
-  background: var(--ac-cream-soft);
+  background: var(--animal-cream-deep);
   overflow: hidden;
 }
 
 .acnh-loading-fill {
   height: 100%;
   border-radius: 999px;
-  background: repeating-linear-gradient(-45deg, var(--ac-mint) 0 10px, #8ce8ca 10px 20px);
+  background: repeating-linear-gradient(-45deg, var(--animal-primary-color) 0 10px, var(--animal-seafoam) 10px 20px);
   background-size: 28px 28px;
   animation: acnhStripe 0.9s linear infinite;
   transition: width 0.12s ease-out;
@@ -1380,7 +1868,7 @@
 .acnh-loading-pct {
   font-size: 12.5px;
   font-weight: 900;
-  color: var(--ac-cocoa-dim);
+  color: var(--animal-text-muted);
 }
 
 /* ---------- Animations ---------- */
@@ -1398,29 +1886,59 @@
 @keyframes acnhSkillReady {
   0%, 100% {
     box-shadow:
-      0 0 0 2px color-mix(in srgb, var(--skill-color) 42%, rgba(255, 255, 255, 0.7)),
-      0 3px 0 rgba(124, 94, 62, 0.36),
+      0 0 0 2px color-mix(in srgb, var(--skill-color) 42%, rgba(255, 253, 245, 0.72)),
+      0 3px 0 rgba(114, 93, 66, 0.32),
       var(--ac-shadow);
   }
   50% {
     box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--skill-color) 32%, rgba(255, 255, 255, 0.25)),
-      0 3px 0 rgba(124, 94, 62, 0.36),
+      0 0 0 5px color-mix(in srgb, var(--skill-color) 32%, rgba(255, 253, 245, 0.28)),
+      0 3px 0 rgba(114, 93, 66, 0.32),
       var(--ac-shadow);
+  }
+}
+
+@keyframes acnhDisguiseGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 3px rgba(25, 200, 185, 0.56),
+      0 0 0 6px rgba(247, 205, 103, 0.34),
+      0 3px 0 rgba(18, 150, 138, 0.46),
+      var(--ac-shadow);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px rgba(45, 216, 201, 0.78),
+      0 0 0 9px rgba(247, 205, 103, 0.22),
+      0 3px 0 rgba(18, 150, 138, 0.46),
+      var(--ac-shadow);
+  }
+}
+
+@keyframes acnhGoldGlow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2.5px rgba(247, 205, 103, 0.5),
+      0 2.5px 0 rgba(203, 153, 40, 0.44);
+  }
+  50% {
+    box-shadow:
+      0 0 0 6px rgba(247, 205, 103, 0.18),
+      0 2.5px 0 rgba(203, 153, 40, 0.44);
   }
 }
 
 @keyframes acnhRollPulse {
   0%, 100% {
     box-shadow:
-      0 0 0 0 rgba(248, 210, 98, 0.55),
-      0 3px 0 rgba(182, 132, 32, 0.55),
+      0 0 0 0 rgba(247, 205, 103, 0.55),
+      0 3px 0 rgba(203, 153, 40, 0.52),
       var(--ac-shadow);
   }
   50% {
     box-shadow:
-      0 0 0 7px rgba(248, 210, 98, 0.08),
-      0 3px 0 rgba(182, 132, 32, 0.55),
+      0 0 0 7px rgba(247, 205, 103, 0.1),
+      0 3px 0 rgba(203, 153, 40, 0.52),
       var(--ac-shadow);
   }
 }
@@ -1489,9 +2007,27 @@
   .acnh-skill-emoji {
     font-size: 21px;
   }
+
+  .acnh-disguise-btn {
+    width: 46px;
+    height: 46px;
+  }
 }
 
 /* ---------- Mobile (<= 780px): Single Top Row + Arcade Thumb Layout ---------- */
+/* Verified 390x844 Coordinates (safe-area = 0):
+   - Top bar: y 10..44 (single row!)
+   - Radar:   x 10..58,   y 52..100  (48x48)
+   - Rank:    x 322..380, y 52..84
+   - Joystick:x 12..124,  y 718..830 (112x112)
+   - Throw:   x 316..378, y 768..830 (62x62, right: 0, bottom: 0)
+   - Jump:    x 324..370, y 712..758 (46x46, right: 8, bottom: 72)
+   - Skill:   x 258..310, y 718..770 (52x52, right: 68, bottom: 60)
+   - Disguise:x 204..248, y 724..768 (44x44, right: 130, bottom: 62) -> 10px to Skill, 12px to Build, 80px to Joystick!
+   - Build:   x 222..306, y 780..826 (height 46, right: 72, bottom: 4)
+   - Emotes:  x 344..372, y 499..692 (6 pure emoji 28x28, gap 5, right: 6, bottom: 138)
+   - Dock:    x 12..334,  bottom: 138 (clears Joystick/Skill/Disguise/Jump & right emotes!)
+*/
 @media (max-width: 780px) {
   .snow-hud-top {
     top: max(10px, env(safe-area-inset-top));
@@ -1576,7 +2112,11 @@
 
   .snow-banner-stack {
     top: calc(max(10px, env(safe-area-inset-top)) + 46px);
-    max-width: calc(100vw - 144px);
+    max-width: calc(100vw - 156px);
+  }
+
+  .acnh-build-tip {
+    display: none;
   }
 
   .acnh-toast {
@@ -1584,8 +2124,72 @@
     text-align: center;
   }
 
+  .acnh-stealth-badge {
+    font-size: 11px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  /* Builder Dock & Polka-Dot Deco Tray clear of Joystick + Emote rail */
+  .snow-build-dock-wrap {
+    bottom: max(138px, calc(env(safe-area-inset-bottom) + 128px));
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    align-items: flex-start;
+    max-width: calc(100vw - 58px);
+  }
+
+  .acnh-deco-tray {
+    width: min(320px, calc(100vw - 58px));
+    padding: 10px 10px 11px;
+    border-radius: 22px;
+    gap: 8px;
+  }
+
+  .acnh-deco-grid {
+    gap: 5px;
+    max-height: 142px;
+  }
+
+  .acnh-deco-chip {
+    height: 31px;
+    padding: 0 9px;
+    font-size: 11px;
+  }
+
+  .acnh-build-dock {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+
+  .acnh-stack-badge {
+    height: 32px;
+    padding: 0 8px;
+    font-size: 11.5px;
+  }
+
+  .acnh-dock-btn {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 11px;
+    gap: 3px;
+  }
+
+  .acnh-dock-cancel {
+    width: 30px;
+    height: 30px;
+  }
+
   .snow-charge-wrap {
     bottom: max(148px, calc(env(safe-area-inset-bottom) + 136px));
+  }
+
+  .snow-charge-wrap.has-build-dock {
+    bottom: max(194px, calc(env(safe-area-inset-bottom) + 184px));
+  }
+
+  .snow-charge-wrap.has-deco-tray {
+    bottom: max(360px, calc(env(safe-area-inset-bottom) + 348px));
   }
 
   .acnh-charge-bar {
@@ -1598,7 +2202,7 @@
     right: max(12px, env(safe-area-inset-right));
   }
 
-  /* Compact 28px emotes stacked cleanly along right edge with generous gap above Jump */
+  /* 6 Pure-Emoji Bubbles stacked cleanly along right edge above Jump */
   .snow-bottom-right {
     position: relative;
     align-items: flex-end;
@@ -1608,22 +2212,22 @@
   .acnh-emotes {
     position: absolute;
     right: 6px;
-    bottom: 146px;
+    bottom: 138px;
     flex-direction: column;
-    gap: 6px;
+    gap: 5px;
   }
 
   .acnh-emoji-btn {
     width: 28px;
     height: 28px;
-    font-size: 13.5px;
+    font-size: 14px;
     border-width: 1.8px;
   }
 
   .acnh-emoji-btn::before {
     content: '';
     position: absolute;
-    inset: -3px;
+    inset: -2.5px;
     border-radius: 50%;
   }
 
@@ -1696,6 +2300,18 @@
     font-size: 22px;
   }
 
+  .acnh-disguise-btn {
+    position: absolute;
+    right: 130px;
+    bottom: 62px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .acnh-disguise-emoji {
+    font-size: 20px;
+  }
+
   .acnh-build-group {
     position: absolute;
     right: 72px;
@@ -1736,6 +2352,16 @@
   .acnh-circle {
     width: 29px;
     height: 29px;
+  }
+
+  .acnh-dock-btn {
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  .acnh-stack-badge {
+    padding: 0 6px;
+    font-size: 11px;
   }
 }
 
